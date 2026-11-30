@@ -27,3 +27,7 @@ Thumbs.db
 
 # Secrets
 .env
+
+kernel-metadata.json
+
+outputs\swin_s0\outputs\classification\S0_swin_base_384\best.pt
