@@ -32,7 +32,10 @@ def save_checkpoint(path, model, cfg, class_names, norm_stats, epoch, metrics, t
 def load_classifier(path, device):
     """Return ``(model, checkpoint_dict)`` with the model in eval mode on ``device``."""
     checkpoint = torch.load(path, map_location=device, weights_only=False)
-    model = build_classifier(checkpoint["config"]["model"])
+    model_cfg = dict(checkpoint["config"]["model"])
+    if "pretrained" in model_cfg:
+        model_cfg["pretrained"] = False   # the checkpoint holds the weights: skip the ImageNet download
+    model = build_classifier(model_cfg)
     model.load_state_dict(checkpoint["model_state"])
     model.to(device).eval()
     return model, checkpoint

@@ -1,0 +1,70 @@
+# Task 2.2 image captioning, baseline: frozen from-scratch ResNet (Task 1.2, Run B) + attention LSTM decoder.
+# Same decoder and training as cap_swin.yaml; only the encoder changes.
+# Paths are relative to the repository root; run the CLI from there.
+# Any value can be overridden from the command line, e.g.
+#   --set encoder.checkpoint=/kaggle/input/task1-2/best.pt train.lr=0.0003
+
+experiment:
+  name: caption_scratch_resnet
+  seed: 42
+  output_dir: outputs/captioning
+
+data:                       # same images and validation split as classification
+  original_images: src/data/original/images
+  original_metadata: src/data/original/metadata/metadata.csv
+  augmented_images: src/data/processed/augmented/images
+  augmented_metadata: src/data/processed/augmented/metadata/metadata.csv
+  use_offline_augmented: false   # copies would multiply the feature cache size by ~5
+  val_per_class: 5
+  split_file: splits/val_original_ids.json
+  hf_cache_dir: null
+  num_workers: 4
+
+encoder:
+  checkpoint: checkpoints/scratch_B_augmented_best.pt   # Task 1.2 Run B best.pt, frozen
+  feature_map: c5           # last stage: 7x7 regions x 512 channels at 224 px
+  batch_size: 64            # images per batch when extracting features
+  amp: true
+  max_batches: null         # only for quick smoke tests
+
+features:
+  cache_dir: outputs/caption_features   # extracted once per split, then reused
+  tag: scratch_resnet_c5
+
+text:
+  min_word_freq: 5          # rarer words become <unk> (vocabulary 1,147 words)
+  max_len: 32               # words per caption; 99% of CUB captions are shorter
+
+decoder:
+  embed_dim: 512
+  hidden_dim: 512
+  attention_dim: 512
+  dropout: 0.5
+
+train:
+  epochs: 30
+  batch_size: 64            # (image, caption) pairs
+  lr: 0.0004
+  weight_decay: 0.0
+  warmup_epochs: 1
+  grad_clip: 5.0
+  alpha_c: 1.0              # weight of the attention regulariser (Show, Attend and Tell)
+  monitor: cider_d          # validation score that picks best.pt
+  early_stopping_patience: 6
+  amp: true
+  features_on_gpu: true
+  max_batches: null         # only for quick smoke tests
+
+eval:
+  beam_size: 3              # 1 = greedy decoding
+  length_norm: true
+
+tracking:
+  backend: mlflow           # mlflow | wandb | none
+  project: cub-pixels-to-language
+  uri: sqlite:///outputs/mlflow.db
+  artifact_dir: outputs/mlartifacts
+  entity: null
+  mode: online
+  group: captioning
+  log_checkpoint: false
