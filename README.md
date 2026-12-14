@@ -203,7 +203,89 @@ python -m src.cli predict --task caption --checkpoint outputs/captioning/caption
 Each run writes `outputs/captioning/<name>/` with `best.pt`, `vocab.json`, `history.json`,
 `curves.png` and `config.yaml`, and is tracked in MLflow (group `captioning`).
 On Kaggle, use `notebooks/kaggle_train_caption.ipynb` (it downloads the Swin checkpoint and
-needs the Task 1.2 notebook output as an input).
+needs the Task 1.2 notebook output, or any dataset holding `scratch_B_augmented/best.pt`, as an input).
+
+### Results
+
+Both decoders were trained on a Kaggle T4 with the settings in the configs. Early stopping (patience 6
+on validation CIDEr-D) ended training after 13 epochs for Swin (best: epoch 7) and 11 epochs for the
+scratch ResNet (best: epoch 5). Training the decoders took about 18 and 9 minutes, after a one-time feature extraction.
+
+Test split, 5,794 images, each compared with its 10 human captions:
+
+| Encoder | Decoding | BLEU-1 | BLEU-4 | ROUGE-L | CIDEr-D | Words used | Distinct captions |
+|---|---|---|---|---|---|---|---|
+| **Swin-B** (fine-tuned) | beam 3 | 0.923 | **0.681** | **0.759** | **0.849** | 65 | 244 |
+| Swin-B (fine-tuned) | greedy | 0.918 | 0.548 | 0.649 | 0.552 | 93 | 1,744 |
+| Scratch ResNet (Task 1.2) | beam 3 | 0.916 | 0.662 | 0.747 | 0.746 | 49 | 113 |
+| Scratch ResNet (Task 1.2) | greedy | 0.903 | 0.529 | 0.637 | 0.483 | 73 | 889 |
+
+Generated captions average 12–13 words; the human captions average 15.3.
+
+**What the results show**
+- **Encoder.** With the same decoder, the pretrained and fine-tuned Swin-B beats the
+  from-scratch ResNet on every metric: CIDEr-D is 0.10 higher with beam search and 0.07 higher
+  with greedy decoding. Its features separate the birds better, so the decoder gets more reliable colours and parts to describe.
+- **Decoding.** Beam search raises every score, CIDEr-D most (0.55 → 0.85 for Swin), but it makes
+  the captions much less varied. Only 244 different sentences are produced for 5,794 images,
+  compared with 1,744 for greedy decoding. Beam search prefers the most probable sentence, and on
+  CUB that is a template many annotators also used: "this bird has wings that are *colour* and has
+  a *feature*". The colours are usually right, but rarer details are dropped, such as the red crown
+  of the sparrow in the examples. The metrics reward the template because it matches some
+  of the 10 references of almost every image.
+- **BLEU-1 is above 0.90 for every model**, so it barely separates them; even a 2-epoch model with
+  nonsense captions reached 0.74. CIDEr-D down-weights words that appear in every caption ("this",
+  "bird", "has"), which is why it is used to choose the best epoch.
+- **Attention.** For content words ("wings", "long", "bill") the decoder attends to the bird; for
+  function words ("this", "are", "and") it puts its weight on the background, because those words
+  come from the language model and need no visual input.
+- **Training curves.** Validation loss reaches its minimum at epoch 7 and then rises while
+  training loss keeps falling (overfitting). Validation CIDEr-D jumps between epochs, likely
+  because greedy captions switch between a few templates.
+
+Figures (in `reports/figures/task2_2/`):
+
+| | |
+|---|---|
+| Validation curves, both encoders | `caption_run_comparison.png` |
+| Training curves per run | `caption_swin_curves.png`, `caption_scratch_curves.png` |
+| Test captions vs. human captions | `caption_swin_test_examples_beam3.jpg`, `caption_swin_test_examples_greedy.jpg`, `caption_scratch_test_examples_beam3.jpg` |
+| Attention per generated word | `caption_swin_attention_1.jpg`, `caption_swin_attention_2.jpg` |
+
+### Benchmark against published results
+
+The published numbers below come from papers that also caption the CUB-200-2011 images with the
+Reed et al. (2016) descriptions. Hendricks et al. report on the standard CUB test split, like us;
+Chen et al. do not state their split in the parts we could check. Scores are on the
+×100 scale the papers use (our CIDEr-D 0.849 = 84.9).
+
+| Model | Encoder | References per image | BLEU-1 | BLEU-4 | ROUGE-L | CIDEr(-D) |
+|---|---|---|---|---|---|---|
+| Hendricks et al. 2016, "Description" baseline | compact bilinear CNN fine-tuned on CUB (84% acc.) | 5 | – | – | – | 42.0 |
+| Hendricks et al. 2016, "Explanation" (class-conditioned) | same | 5 | – | – | – | 56.7 |
+| Chen et al. 2017, CNN-RNN fine-tuned on CUB | pretrained CNN | not stated | 91.3 | 59.0 | 69.7 | 61.1 |
+| **Ours, Swin-B + attention LSTM, beam 3** | Swin-B fine-tuned on CUB | 10 | 92.3 | 68.1 | 75.9 | 84.9 |
+| Ours, scratch ResNet + attention LSTM, beam 3 | trained from scratch | 10 | 91.6 | 66.2 | 74.7 | 74.6 |
+
+Sources:
+- Hendricks et al., *Generating Visual Explanations*, ECCV 2016, Table 1 (METEOR / CIDEr).
+- Chen et al., *Show, Adapt and Tell*, ICCV 2017, Table 1, row "Fine-tuning", which is their
+  in-domain upper bound for CUB.
+
+**Why the comparison is only approximate**
+- **Number of references.** We score against all 10 captions per image; Hendricks et al. used 5.
+  BLEU, ROUGE-L and CIDEr-D all rise when there are more references to match, so our numbers are
+  not directly comparable and are likely inflated relative to theirs.
+- **Encoders.** The papers use 2016–2017 CNNs, while ours is a Swin-B transformer fine-tuned on
+  CUB. Our from-scratch baseline still scores above them, which points to the reference count and
+  the evaluation details as a large part of the gap, not just the encoder.
+- **Decoding and metric details.** Hendricks et al. report CIDEr; we report CIDEr-D, which adds
+  clipping and a length penalty and is usually a little lower.
+
+What carries over: the same ordering appears in the published results and ours. In-domain training
+on CUB, a stronger encoder, and conditioning on what the bird is (class information in Hendricks
+et al.) all raise CIDEr. Like those models, ours mostly describes colours and body parts in a few
+sentence patterns.
 
 Quick local check (CPU):
 
