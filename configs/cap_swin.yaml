@@ -1,0 +1,76 @@
+# Task 2.2 image captioning, main model: frozen Swin-B encoder + attention LSTM decoder.
+# The encoder is the team's fine-tuned Swin classifier (Drive: Phase1/Final.pt).
+# Paths are relative to the repository root; run the CLI from there.
+# Any value can be overridden from the command line, e.g.
+#   --set encoder.checkpoint=/kaggle/input/swin/Final.pt train.lr=0.0003
+
+experiment:
+  name: caption_swin
+  seed: 42
+  output_dir: outputs/captioning
+
+data:                       # same images and validation split as classification
+  original_images: src/data/original/images
+  original_metadata: src/data/original/metadata/metadata.csv
+  augmented_images: src/data/processed/augmented/images
+  augmented_metadata: src/data/processed/augmented/metadata/metadata.csv
+  use_offline_augmented: false   # copies would multiply the feature cache size by ~5
+  val_per_class: 5
+  split_file: splits/val_original_ids.json
+  hf_cache_dir: null
+  num_workers: 4
+
+encoder:
+  checkpoint: checkpoints/swin_final.pt   # classifier checkpoint; only its encoder is used, frozen
+  feature_map: c5           # last stage: 12x12 regions x 1024 channels at 384 px
+  batch_size: 32            # images per batch when extracting features
+  amp: true
+  max_batches: null         # only for quick smoke tests
+  fallback:                 # used only if the checkpoint is a bare state dict without its config
+    model: {name: swin, variant: swin_base_patch4_window12_384.ms_in22k, drop_path_rate: 0.2}
+    image_size: 384
+    resize_size: 384
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+features:
+  cache_dir: outputs/caption_features   # extracted once per split, then reused
+  tag: swin_c5
+
+text:
+  min_word_freq: 5          # rarer words become <unk> (vocabulary 1,147 words)
+  max_len: 32               # words per caption; 99% of CUB captions are shorter
+
+decoder:
+  embed_dim: 512
+  hidden_dim: 512
+  attention_dim: 512
+  dropout: 0.5
+
+train:
+  epochs: 30
+  batch_size: 64            # (image, caption) pairs
+  lr: 0.0004
+  weight_decay: 0.0
+  warmup_epochs: 1
+  grad_clip: 5.0
+  alpha_c: 1.0              # weight of the attention regulariser (Show, Attend and Tell)
+  monitor: cider_d          # validation score that picks best.pt
+  early_stopping_patience: 6
+  amp: true
+  features_on_gpu: true
+  max_batches: null         # only for quick smoke tests
+
+eval:
+  beam_size: 3              # 1 = greedy decoding
+  length_norm: true
+
+tracking:
+  backend: mlflow           # mlflow | wandb | none
+  project: cub-pixels-to-language
+  uri: sqlite:///outputs/mlflow.db
+  artifact_dir: outputs/mlartifacts
+  entity: null
+  mode: online
+  group: captioning
+  log_checkpoint: false

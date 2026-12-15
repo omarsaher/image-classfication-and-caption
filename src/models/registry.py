@@ -4,13 +4,20 @@ To add another encoder (e.g. a pretrained one for transfer learning), write a
 class implementing ``Encoder`` and call ``register_encoder`` with its name;
 training, evaluation and the CLI then work with it unchanged.
 """
+from functools import partial
+
 from src.models.classifier import ImageClassifier
 from src.models.encoders.alexnet import AlexNet
 from src.models.encoders.scratch_resnet import ScratchResNet
+from src.models.encoders.swin import SwinEncoder
+from src.models.encoders.vgg import VGG_WEIGHTS, VGGEncoder
 
 ENCODERS = {
     "scratch_resnet": ScratchResNet,
     "alexnet": AlexNet,
+    "swin": SwinEncoder,
+    # VGG checkpoints name the architecture ("vgg16"), so each gets its own entry
+    **{arch: partial(VGGEncoder, arch=arch) for arch in VGG_WEIGHTS},
 }
 
 # Keys of the model config that belong to the classifier, not the encoder
