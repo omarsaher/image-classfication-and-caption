@@ -6,7 +6,7 @@ on CUB-200-2011 with captions.
 
 Current state: **Milestone 1** — data preparation (Task 1.1) and the
 from-scratch CNN encoder for classification (Task 1.2); **Milestone 2** — image
-captioning (Task 2.2).
+colorization (Task 2.1) and image captioning (Task 2.2).
 
 ## Project structure
 
@@ -16,12 +16,14 @@ configs/                     run settings (YAML)
   tune_scratch.yaml          grid / random search
   cap_swin.yaml              captioning, Swin-B encoder (main model)
   cap_scratch.yaml           captioning, from-scratch ResNet encoder (baseline)
+  color_unet_gan.yaml        colorization, ResNet-34 U-Net then GAN
 notebooks/                   experiments and the Kaggle runner (not part of the main code)
 splits/                      fixed validation split and normalisation stats
 src/
   data/                      datasets, transforms, train/val split, loaders
   models/                    encoders (scratch_resnet, alexnet, vgg, swin), classifier, registry, checkpoints
   captioning/                captions: text/vocabulary, feature cache, attention LSTM decoder, metrics
+  colorization/              Lab conversion, gray/color data, U-Net and PatchGAN, training, metrics, inference
   training/                  training loop
   tuning/                    grid and random search
   evaluation/                metrics and checkpoint evaluation
@@ -148,6 +150,57 @@ python -m src.cli train --task classification --config configs/cls_scratch.yaml 
     --set experiment.name=smoke train.epochs=1 train.max_batches=3 \
           data.num_workers=0 data.batch_size=16 tracking.backend=none
 ```
+
+## Task 2.1 — image colorization
+
+**Model.** A U-Net whose encoder is an ImageNet **ResNet-34**. It gets the lightness of a photo
+(the L channel of the Lab color space) and predicts the two color channels (a, b). Stage 1 trains
+it with an L1 loss; stage 2 fine-tunes it against a PatchGAN discriminator (loss = GAN + 100 × L1).
+
+**Data.** [`csr/Image-Colorization`](https://huggingface.co/datasets/csr/Image-Colorization), a
+general photo set (not CUB). The first run downloads about 750 MB into `outputs/colorization_data`.
+Duplicate photo ids are removed, then the photos are split 80/10/10.
+
+### Training, evaluation and inference
+
+```bash
+python -m src.cli train --task colorization --config configs/color_unet_gan.yaml
+
+# Stage 1 only (no GAN)
+python -m src.cli train --task colorization --config configs/color_unet_gan.yaml --set stage2.epochs=0
+
+# ab L1, PSNR, SSIM, LPIPS and colorfulness next to the "leave it gray" baseline, with example pictures
+python -m src.cli evaluate --task colorization \
+    --checkpoint outputs/colorization/C0_resnet34_unet_gan/generator_gan.pt --split test
+
+python -m src.cli predict --task colorization \
+    --checkpoint outputs/colorization/C0_resnet34_unet_gan/generator_gan.pt \
+    --image path/to/photo.jpg --output colorized.png
+```
+
+A run writes `outputs/colorization/<name>/` with `generator_l1.pt`, `generator_gan.pt`, the history
+and curves of both stages, `progress/` pictures and `config.yaml`, and is tracked in MLflow (group
+`colorization`). The recorded run took about 1.3 hours on a Kaggle T4; it was made with
+`notebooks/colorization-unet-gan.ipynb`, which the code in `src/colorization/` was ported from.
+Checkpoints written by the notebook work with `evaluate` and `predict`.
+
+Quick local check (needs the downloaded data):
+
+```bash
+python -m src.cli train --task colorization --config configs/color_unet_gan.yaml \
+    --set experiment.name=smoke stage1.epochs=1 stage2.epochs=1 train.max_batches=2 train.batch_size=4 \
+          data.max_per_split=16 data.num_workers=0 model.pretrained=false tracking.backend=none
+```
+
+### Results
+
+Test split of the colorization set, 398 photos (run C0):
+
+| Model | ab L1 | PSNR (dB) | SSIM | LPIPS | Colorfulness (real photos: 43.0) |
+|---|---|---|---|---|---|
+| Gray photo, no color | 0.0875 | 22.76 | 0.9315 | 0.2288 | 0.0 |
+| Stage 1 (L1) | 0.0757 | 23.78 | 0.9366 | 0.1768 | 19.2 |
+| Stage 2 (GAN) | 0.0840 | 22.55 | 0.9152 | 0.1805 | 33.3 |
 
 ## Task 2.2 — image captioning
 

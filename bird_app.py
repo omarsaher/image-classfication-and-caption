@@ -3,7 +3,7 @@
 Give it a photo. If the photo is black and white it is colorized first (ResNet-34
 U-Net + GAN from the colorization notebook). The colored photo is then classified
 into one of the 200 CUB bird species (fine-tuned Swin-B, 384 px) and described
-with a sentence (frozen from-scratch ResNet encoder + attention LSTM decoder).
+with a sentence (frozen encoder + attention LSTM decoder, Task 2.2).
 
 Run it
     python bird_app.py                      # opens the GUI
@@ -16,11 +16,12 @@ Needs: torch, torchvision, pillow, numpy, timm (Swin classifier), tkinter (GUI, 
 Checkpoints (change the defaults below, or pass the --*-ckpt flags):
     colorizer   generator_gan.pt        from the colorization notebook
     classifier  best.pt                 Swin-B run (S0_swin_base_384)
-    captioner   best.pt                 the decoder (feature_dim 512, 7x7 grid)
-    encoder     scratch_B_augmented/best.pt
-                The captioner only holds the decoder. It reads feature maps made
-                by the frozen from-scratch ResNet of Task 1.2 (Run B), so that
-                classifier checkpoint is needed too.
+    captioner   caption_swin_best.pt    the decoder of the caption_swin run
+                A captioner file only holds the decoder; it reads the feature maps
+                of the encoder it was trained on. The Swin captioner uses the
+                classifier checkpoint above. The baseline captioner also works, but
+                needs the from-scratch ResNet of Task 1.2 (scratch_B_augmented/best.pt),
+                passed with --encoder-ckpt.
 Every stage is independent: if one checkpoint is missing the others still run.
 """
 import argparse
@@ -33,11 +34,12 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torchvision
 from PIL import Image, ImageOps
 from torch import nn
 from torch.nn import functional as F
 from torchvision import transforms
+
+from src.colorization.inference import Colorizer
 
 # ----------------------------------------------------------------------------- settings
 
@@ -60,8 +62,8 @@ DEFAULT_CLASSIFIER = _first_existing(
     ROOT / "outputs/swin_s0/outputs/classification/S0_swin_base_384/best.pt",
     ROOT / "checkpoints/swin_final.pt")
 DEFAULT_CAPTIONER = _first_existing(
-    ROOT / "checkpoints/caption_best.pt", DOWNLOADS / "best.pt")
-DEFAULT_ENCODER = _first_existing(
+    ROOT / "checkpoints/caption_swin_best.pt", ROOT / "checkpoints/caption_best.pt", DOWNLOADS / "best.pt")
+DEFAULT_SCRATCH_ENCODER = _first_existing(      # only the baseline (scratch ResNet) captioner reads this
     ROOT / "checkpoints/scratch_B_augmented_best.pt",
     ROOT / "checkpoints/scratch_B_augmented/best.pt",
     DOWNLOADS / "scratch_B_augmented" / "best.pt")
@@ -72,9 +74,6 @@ BEAM_SIZE = 3
 MAX_CAPTION_WORDS = 32
 TOP_K = 5
 LOW_CONFIDENCE = 0.30   # top probability below this: warn that the bird may not be one of the 200 species
-
-IMAGENET_MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
-IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 
 
 def pick_device():
@@ -154,147 +153,37 @@ def is_black_and_white(image, gray_mode=False):
     return gray_mode or color_spread(image) < GRAY_THRESHOLD
 
 
-# ----------------------------------------------------------------------------- colorizer
-# Copied from notebooks/colorization-unet-gan.ipynb so the weights load unchanged.
-
-AB_SCALE = 110.0
-_RGB_TO_XYZ = torch.tensor([[0.412453, 0.357580, 0.180423],
-                            [0.212671, 0.715160, 0.072169],
-                            [0.019334, 0.119193, 0.950227]])
-_XYZ_TO_RGB = torch.linalg.inv(_RGB_TO_XYZ)
-_WHITE_D65 = torch.tensor([0.95047, 1.0, 1.08883]).view(1, 3, 1, 1)
-
-
-def rgb_to_lab(rgb):
-    """[B, 3, H, W] sRGB in 0..1 -> Lab (L 0..100, a and b about -110..110)."""
-    rgb = rgb.float().clamp(0, 1)
-    linear = torch.where(rgb > 0.04045, ((rgb + 0.055) / 1.055) ** 2.4, rgb / 12.92)
-    xyz = torch.einsum("ij,bjhw->bihw", _RGB_TO_XYZ.to(rgb.device), linear) / _WHITE_D65.to(rgb.device)
-    f = torch.where(xyz > 0.008856, xyz.clamp(min=1e-8) ** (1 / 3), 7.787 * xyz + 16 / 116)
-    L = 116 * f[:, 1:2] - 16
-    a = 500 * (f[:, 0:1] - f[:, 1:2])
-    b = 200 * (f[:, 1:2] - f[:, 2:3])
-    return torch.cat([L, a, b], dim=1)
-
-
-def lab_to_rgb(lab):
-    lab = lab.float()
-    fy = (lab[:, 0:1] + 16) / 116
-    f = torch.cat([fy + lab[:, 1:2] / 500, fy, fy - lab[:, 2:3] / 200], dim=1)
-    xyz = torch.where(f > 0.2068966, f ** 3, (f - 16 / 116) / 7.787).clamp(min=0) * _WHITE_D65.to(lab.device)
-    linear = torch.einsum("ij,bjhw->bihw", _XYZ_TO_RGB.to(lab.device), xyz).clamp(0, 1)
-    rgb = torch.where(linear > 0.0031308, 1.055 * linear.clamp(min=0.0031308) ** (1 / 2.4) - 0.055, 12.92 * linear)
-    return rgb.clamp(0, 1)
-
-
-class ConvBNReLU(nn.Sequential):
-    def __init__(self, c_in, c_out):
-        super().__init__(nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out),
-                         nn.ReLU(inplace=True))
-
-
-class UpBlock(nn.Module):
-    def __init__(self, c_in, c_skip, c_out):
-        super().__init__()
-        self.conv = nn.Sequential(ConvBNReLU(c_in + c_skip, c_out), ConvBNReLU(c_out, c_out))
-
-    def forward(self, x, skip):
-        x = F.interpolate(x, size=skip.shape[-2:], mode="bilinear", align_corners=False)
-        return self.conv(torch.cat([x, skip], dim=1))
-
-
-class UNetColorizer(nn.Module):
-    def __init__(self, encoder="resnet34"):
-        super().__init__()
-        resnet = getattr(torchvision.models, encoder)(weights=None)   # weights come from the checkpoint
-        self.stem = nn.Sequential(resnet.conv1, resnet.bn1, resnet.relu)
-        self.pool = resnet.maxpool
-        self.layer1, self.layer2, self.layer3, self.layer4 = resnet.layer1, resnet.layer2, resnet.layer3, resnet.layer4
-        c1, c2, c3, c4, c5 = self._encoder_channels()
-        self.up4 = UpBlock(c5, c4, 256)
-        self.up3 = UpBlock(256, c3, 128)
-        self.up2 = UpBlock(128, c2, 64)
-        self.up1 = UpBlock(64, c1, 64)
-        self.up0 = UpBlock(64, 1, 32)
-        self.head = nn.Conv2d(32, 2, kernel_size=1)
-
-    def encode(self, x):
-        f1 = self.stem(x)
-        f2 = self.layer1(self.pool(f1))
-        f3 = self.layer2(f2)
-        f4 = self.layer3(f3)
-        f5 = self.layer4(f4)
-        return f1, f2, f3, f4, f5
-
-    @torch.no_grad()
-    def _encoder_channels(self):
-        return [f.shape[1] for f in self.encode(torch.zeros(1, 3, 64, 64))]
-
-    def forward(self, net_in, L_norm):
-        f1, f2, f3, f4, f5 = self.encode(net_in)
-        x = self.up4(f5, f4)
-        x = self.up3(x, f3)
-        x = self.up2(x, f2)
-        x = self.up1(x, f1)
-        x = self.up0(x, L_norm)
-        return torch.tanh(self.head(x))        # a/110 and b/110
-
-
-class Colorizer:
-    def __init__(self, path, device):
-        checkpoint = load_checkpoint(path, "colorizer")
-        self.device = device
-        self.size = int(checkpoint.get("image_size", 256))
-        self.ab_scale = float(checkpoint.get("ab_scale", AB_SCALE))
-        self.model = UNetColorizer(checkpoint.get("encoder", "resnet34"))
-        self.model.load_state_dict(checkpoint["generator"])
-        self.model.to(device).eval()
-
-    @torch.no_grad()
-    def __call__(self, image):
-        """RGB PIL photo -> colored RGB PIL image of the same size."""
-        width, height = image.size
-        gray = torch.from_numpy(np.array(image.convert("L"))).float().div(255)
-        gray3 = gray[None, None].expand(1, 3, height, width).to(self.device)
-        # The network sees a 256 x 256 version; the full-size lightness is kept untouched
-        small = F.interpolate(gray3, size=(self.size, self.size), mode="bilinear", antialias=True,
-                              align_corners=False).clamp(0, 1)
-        L_small = rgb_to_lab(small)[:, :1]
-        net_in = (small - IMAGENET_MEAN.to(self.device)) / IMAGENET_STD.to(self.device)
-        ab = self.model(net_in, L_small / 50 - 1)
-        ab = F.interpolate(ab, size=(height, width), mode="bilinear", align_corners=False) * self.ab_scale
-        L_full = rgb_to_lab(gray3)[:, :1]
-        rgb = lab_to_rgb(torch.cat([L_full, ab], dim=1))[0]
-        array = (rgb.permute(1, 2, 0).cpu().numpy() * 255).round().astype(np.uint8)
-        return Image.fromarray(array)
-
-
 # ----------------------------------------------------------------------------- classifier
+
+def load_swin(variant, state):
+    """The fine-tuned Swin backbone from a classifier checkpoint's ``model_state``."""
+    try:
+        import timm
+    except ImportError as error:
+        raise ImportError("the Swin model needs timm: pip install timm") from error
+
+    swin = timm.create_model(variant, pretrained=False, num_classes=0)
+    swin_state = {k[len("encoder.swin."):]: v for k, v in state.items() if k.startswith("encoder.swin.")}
+    result = swin.load_state_dict(swin_state, strict=False)
+    # Position-index and mask buffers are rebuilt by timm; any other mismatch is a real problem
+    skip = ("relative_position_index", "attn_mask", "relative_coords_table")
+    bad = [k for k in list(result.missing_keys) + list(result.unexpected_keys) if not any(s in k for s in skip)]
+    if bad:
+        raise RuntimeError(f"the checkpoint does not match the Swin model, e.g. {bad[:3]}")
+    return swin
+
 
 class BirdClassifier:
     """Fine-tuned Swin-B (timm) + linear head, rebuilt from the project's Trainer checkpoint."""
 
     def __init__(self, path, device):
-        try:
-            import timm
-        except ImportError as error:
-            raise ImportError("the classifier needs timm: pip install timm") from error
-
         checkpoint = load_checkpoint(path, "classifier")
         model_cfg = checkpoint["config"]["model"]
         data_cfg = checkpoint["config"].get("data", {})
         self.class_names = list(checkpoint["class_names"])
         state = checkpoint["model_state"]
 
-        swin = timm.create_model(model_cfg["variant"], pretrained=False, num_classes=0)
-        swin_state = {k[len("encoder.swin."):]: v for k, v in state.items() if k.startswith("encoder.swin.")}
-        result = swin.load_state_dict(swin_state, strict=False)
-        # Position-index and mask buffers are rebuilt by timm; any other mismatch is a real problem
-        skip = ("relative_position_index", "attn_mask", "relative_coords_table")
-        bad = [k for k in list(result.missing_keys) + list(result.unexpected_keys) if not any(s in k for s in skip)]
-        if bad:
-            raise RuntimeError(f"classifier weights do not match the Swin model, e.g. {bad[:3]}")
-
+        swin = load_swin(model_cfg["variant"], state)
         head = nn.Linear(swin.num_features, len(self.class_names))
         head.load_state_dict({"weight": state["head.1.weight"], "bias": state["head.1.bias"]})
         self.model = nn.Sequential(swin, head).to(device).eval()
@@ -318,8 +207,8 @@ class BirdClassifier:
 
 
 # ----------------------------------------------------------------------------- captioner
-# The encoder and decoder follow src/captioning/model.py and
-# src/models/encoders/scratch_resnet.py (branch feature/captioning).
+# The encoders and decoder follow src/captioning/model.py, src/captioning/data.py and
+# src/models/encoders/ (swin.py, scratch_resnet.py).
 
 def _scaled(channels, width_mult):
     return max(8, int(round(channels * width_mult)))
@@ -458,9 +347,10 @@ class AttentionLSTMDecoder(nn.Module):
 
 
 class Captioner:
-    def __init__(self, caption_path, encoder_path, device):
+    def __init__(self, caption_path, encoder_path, device, swin_path=DEFAULT_CLASSIFIER):
+        """``encoder_path`` None = the default for the encoder the decoder was trained on."""
         checkpoint = load_checkpoint(caption_path, "captioner")
-        self.device = device
+        self.device = device = torch.device(device)
         self.vocab = list(checkpoint["vocab"])
         pad_id, start_id, end_id, unk_id = (self.vocab.index(t) for t in ("<pad>", "<start>", "<end>", "<unk>"))
         self.start_id, self.end_id, self.banned = start_id, end_id, (pad_id, start_id, unk_id)
@@ -475,34 +365,45 @@ class Captioner:
         self.decoder.load_state_dict(checkpoint["decoder_state"])
         self.decoder.to(device).eval()
 
-        # Frozen encoder: weights from the Task 1.2 classifier, recipe from the caption checkpoint
+        # Frozen encoder: weights from a classifier checkpoint, recipe from the caption checkpoint
         info = checkpoint["encoder_info"]
         model_cfg = info["model"]
-        if model_cfg.get("name") != "scratch_resnet":
-            raise NotImplementedError(f"this script only rebuilds the scratch_resnet encoder, not "
-                                      f"'{model_cfg.get('name')}'")
-        encoder_ckpt = load_checkpoint(encoder_path, "caption encoder (scratch ResNet, Task 1.2 Run B best.pt)")
-        state = encoder_ckpt.get("model_state", encoder_ckpt.get("state_dict", encoder_ckpt))
-        state = {k[len("module."):] if k.startswith("module.") else k: v for k, v in state.items()}
-        state = {k[len("encoder."):]: v for k, v in state.items() if k.startswith("encoder.")} or state
-        self.encoder = ScratchResNet(model_cfg.get("width_mult", 1.0), tuple(model_cfg.get("blocks_per_stage", (2, 2, 2, 2))))
-        try:
-            self.encoder.load_state_dict(state)
-        except RuntimeError as error:
-            raise RuntimeError("the encoder checkpoint does not match the encoder the captioner was trained "
-                               f"with (width_mult {model_cfg.get('width_mult')}): {str(error)[:300]}") from error
-        self.encoder.to(device).eval()
+        if model_cfg.get("name") == "swin":
+            encoder_ckpt = load_checkpoint(encoder_path or swin_path, "caption encoder (Swin-B classifier)")
+            swin = load_swin(model_cfg["variant"], encoder_ckpt["model_state"]).to(device).eval()
+            # forward_features ends with Swin's final LayerNorm: the c5 map used in training
+            self.encode = lambda batch: swin.forward_features(batch).flatten(1, 2)         # [1, 144, 1024]
+        elif model_cfg.get("name") == "scratch_resnet":
+            resnet = self._scratch_resnet(model_cfg, encoder_path or DEFAULT_SCRATCH_ENCODER).to(device).eval()
+            self.encode = lambda batch: resnet.last_map(batch).flatten(2).transpose(1, 2)  # [1, 49, C]
+        else:
+            raise NotImplementedError(f"unknown caption encoder '{model_cfg.get('name')}'")
 
         self.transform = transforms.Compose([
             transforms.Resize(info["resize_size"]), transforms.CenterCrop(info["image_size"]),
             transforms.ToTensor(), transforms.Normalize(info["mean"], info["std"]),
         ])
 
+    @staticmethod
+    def _scratch_resnet(model_cfg, path):
+        encoder_ckpt = load_checkpoint(path, "caption encoder (scratch ResNet, Task 1.2 Run B best.pt)")
+        state = encoder_ckpt.get("model_state", encoder_ckpt.get("state_dict", encoder_ckpt))
+        state = {k[len("module."):] if k.startswith("module.") else k: v for k, v in state.items()}
+        state = {k[len("encoder."):]: v for k, v in state.items() if k.startswith("encoder.")} or state
+        encoder = ScratchResNet(model_cfg.get("width_mult", 1.0), tuple(model_cfg.get("blocks_per_stage", (2, 2, 2, 2))))
+        try:
+            encoder.load_state_dict(state)
+        except RuntimeError as error:
+            raise RuntimeError("the encoder checkpoint does not match the encoder the captioner was trained "
+                               f"with (width_mult {model_cfg.get('width_mult')}): {str(error)[:300]}") from error
+        return encoder
+
     @torch.no_grad()
     def __call__(self, image, beam_size=BEAM_SIZE):
         batch = self.transform(image).unsqueeze(0).to(self.device)
-        maps = self.encoder.last_map(batch)                       # [1, C, 7, 7]
-        features = maps.flatten(2).transpose(1, 2).float()        # [1, 49, C]
+        with torch.autocast(self.device.type, enabled=self.device.type == "cuda"):
+            features = self.encode(batch)
+        features = features.float()
         ids = self.decoder.beam_search(features, self.start_id, self.end_id, self.max_len, beam_size,
                                        self.length_norm, self.banned)
         words = [self.vocab[i] for i in ids]
@@ -538,7 +439,7 @@ class Pipeline:
     """Loads each model the first time it is needed and runs the three stages independently."""
 
     def __init__(self, colorizer_ckpt=DEFAULT_COLORIZER, classifier_ckpt=DEFAULT_CLASSIFIER,
-                 captioner_ckpt=DEFAULT_CAPTIONER, encoder_ckpt=DEFAULT_ENCODER, device=None):
+                 captioner_ckpt=DEFAULT_CAPTIONER, encoder_ckpt=None, device=None):
         self.paths = {"colorizer": colorizer_ckpt, "classifier": classifier_ckpt,
                       "captioner": captioner_ckpt, "encoder": encoder_ckpt}
         self.device = device or pick_device()
@@ -563,7 +464,8 @@ class Pipeline:
         return self._get("classifier", lambda: BirdClassifier(self.paths["classifier"], self.device))
 
     def captioner(self):
-        return self._get("captioner", lambda: Captioner(self.paths["captioner"], self.paths["encoder"], self.device))
+        return self._get("captioner", lambda: Captioner(self.paths["captioner"], self.paths["encoder"],
+                                                        self.device, swin_path=self.paths["classifier"]))
 
     def run(self, path, force_colorize=False, status=lambda message: None):
         result = Result()
@@ -815,8 +717,9 @@ def parse_args():
     p.add_argument("--colorizer-ckpt", default=DEFAULT_COLORIZER, type=Path)
     p.add_argument("--classifier-ckpt", default=DEFAULT_CLASSIFIER, type=Path)
     p.add_argument("--captioner-ckpt", default=DEFAULT_CAPTIONER, type=Path)
-    p.add_argument("--encoder-ckpt", default=DEFAULT_ENCODER, type=Path,
-                   help="Task 1.2 Run B best.pt (scratch ResNet) that the captioner reads features from")
+    p.add_argument("--encoder-ckpt", type=Path,
+                   help="classifier best.pt the captioner reads features from (default: the Swin classifier, "
+                        "or scratch_B_augmented/best.pt for the baseline captioner)")
     p.add_argument("--device", choices=["cpu", "cuda"], help="default: cuda if available")
     return p.parse_args()
 

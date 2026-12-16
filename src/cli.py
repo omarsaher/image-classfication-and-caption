@@ -1,15 +1,16 @@
 """Command line entry point: python -m src.cli <command> --task <task> [options]
 
 Commands                          tasks
-  train           train a model from a config                  classification, caption
+  train           train a model from a config                  classification, caption, colorization
   tune            run Grid Search or Random Search             classification
   compare-tuning  compare Grid vs Random results               classification
-  evaluate        scores of a checkpoint on val/test           classification, caption
+  evaluate        scores of a checkpoint on val/test           classification, caption, colorization
                   (classification: accuracy, F1, confusion matrix;
-                   caption: BLEU-1..4, ROUGE-L, CIDEr-D, examples, attention maps)
+                   caption: BLEU-1..4, ROUGE-L, CIDEr-D, examples, attention maps;
+                   colorization: ab L1, PSNR, SSIM, LPIPS, colorfulness, examples)
   gradcam         Grad-CAM figures for correct and wrong predictions   classification
   compare-runs    plot several training runs on the same axes  classification, caption
-  predict         top-k species / a caption for one image      classification, caption
+  predict         species / caption / colors for one image     classification, caption, colorization
 
 Any config value can be changed with --set key=value (dotted keys).
 """
@@ -18,16 +19,24 @@ import json
 from pathlib import Path
 
 TASKS = ["classification", "caption"]
+ALL_TASKS = TASKS + ["colorization"]     # tasks that can be trained, evaluated and used for prediction
 
 
 def cmd_train(args):
     from src.utils.config import load_config
 
+    if args.best_from and args.task != "classification":
+        raise SystemExit("--best-from is only for classification")
+
+    if args.task == "colorization":
+        from src.colorization.train import train_colorizer
+
+        train_colorizer(load_config(args.config, args.set))
+        return
+
     if args.task == "caption":
         from src.captioning.train import train_captioner
 
-        if args.best_from:
-            raise SystemExit("--best-from is only for classification")
         train_captioner(load_config(args.config, args.set))
         return
 
@@ -58,6 +67,12 @@ def cmd_compare_tuning(args):
 
 
 def cmd_evaluate(args):
+    if args.task == "colorization":
+        from src.colorization.evaluate import evaluate_colorizer
+
+        evaluate_colorizer(args.checkpoint, args.split, args.set, args.output_dir)
+        return
+
     if args.task == "caption":
         from src.captioning.evaluate import evaluate_captioner
 
@@ -110,6 +125,14 @@ def cmd_compare_runs(args):
 
 
 def cmd_predict(args):
+    if args.task == "colorization":
+        from src.colorization.inference import predict_colorization
+
+        if args.set:
+            raise SystemExit("--set does not apply to colorization predict")
+        predict_colorization(args.checkpoint, args.image, args.output)
+        return
+
     if args.task == "caption":
         from src.captioning.evaluate import predict_caption
 
@@ -152,7 +175,7 @@ def build_parser():
         p.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                        help="override config values, e.g. train.lr=0.003")
 
-    p = add("train", cmd_train, "train a model")
+    p = add("train", cmd_train, "train a model", ALL_TASKS)
     p.add_argument("--config", required=True)
     p.add_argument("--best-from", metavar="TUNING_DIR",
                    help="apply the best hyperparameters found by tuning in this directory")
@@ -167,7 +190,7 @@ def build_parser():
     p.add_argument("--results-dir", default="outputs/tuning")
 
     for name, func, help_text, tasks in (
-        ("evaluate", cmd_evaluate, "evaluate a checkpoint", TASKS),
+        ("evaluate", cmd_evaluate, "evaluate a checkpoint", ALL_TASKS),
         ("gradcam", cmd_gradcam, "Grad-CAM figures", ["classification"]),
     ):
         p = add(name, func, help_text, tasks)
@@ -190,12 +213,14 @@ def build_parser():
     p.add_argument("--output", help="figure path (default: outputs/classification/run_comparison.png, "
                    "or outputs/captioning/run_comparison.png for captions)")
 
-    p = add("predict", cmd_predict, "classify or caption one image")
+    p = add("predict", cmd_predict, "classify, caption or colorize one image", ALL_TASKS)
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--image", required=True)
     p.add_argument("--topk", type=int, default=5, help="classification: number of species shown")
     p.add_argument("--beam-size", type=int, help="caption: beam width, 1 = greedy")
     p.add_argument("--attention-out", help="caption: save the per-word attention figure here")
+    p.add_argument("--output", help="colorization: where to save the image "
+                   "(default: outputs/colorization/predictions/<name>_colorized.png)")
     add_set(p)
     return parser
 

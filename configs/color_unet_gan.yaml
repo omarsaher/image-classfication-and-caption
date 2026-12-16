@@ -1,0 +1,58 @@
+# Task 2.1 image colorization: U-Net with an ImageNet ResNet-34 encoder, then GAN fine-tuning (run C0).
+# Paths are relative to the repository root; run the CLI from there.
+# Any value can be overridden from the command line, e.g.
+#   --set stage2.epochs=0 data.num_workers=0
+
+experiment:
+  name: C0_resnet34_unet_gan
+  seed: 42
+  output_dir: outputs/colorization
+
+data:
+  repo_id: csr/Image-Colorization     # each file: gray photo (left) next to the color photo (right)
+  archives:                           # archive on the Hub -> folder inside it (about 750 MB together)
+    dataset_2k.tar.gz: dataset_2
+    dataset_1k.tar.gz: dataset_1k
+  root: outputs/colorization_data     # downloaded and extracted here once
+  split_mode: resplit                 # resplit (80/10/10 of the unique photos) | original
+  val_fraction: 0.1
+  test_fraction: 0.1
+  image_size: 256
+  crop_scale: [0.6, 1.0]
+  gray_target_threshold: 6.0          # color halves below this mean channel spread are dropped
+  max_per_split: null                 # only for quick smoke tests
+  num_workers: 4
+
+model:
+  encoder: resnet34                   # any torchvision ResNet
+  pretrained: true                    # ImageNet weights for the encoder
+
+stage1:                               # U-Net with L1 on the a, b channels
+  epochs: 60
+  encoder_lr: 0.0001
+  decoder_lr: 0.0005
+  weight_decay: 0.0001
+  warmup_epochs: 1
+
+stage2:                               # PatchGAN fine-tuning; epochs: 0 skips it
+  epochs: 40
+  encoder_lr: 0.00002
+  decoder_lr: 0.0001
+  d_lr: 0.0001
+  lambda_l1: 100.0
+  real_label: 0.9
+
+train:
+  batch_size: 16
+  amp: true
+  max_batches: null                   # only for quick smoke tests
+
+tracking:
+  backend: mlflow                     # mlflow | wandb | none
+  project: cub-pixels-to-language
+  uri: sqlite:///outputs/mlflow.db
+  artifact_dir: outputs/mlartifacts
+  entity: null
+  mode: online
+  group: colorization
+  log_checkpoint: false
