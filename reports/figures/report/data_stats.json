@@ -1,0 +1,38 @@
+{
+ "images": 5989,
+ "classes": 200,
+ "per_class_min": 29,
+ "per_class_max": 30,
+ "width": [
+  121,
+  500,
+  500
+ ],
+ "height": [
+  120,
+  375,
+  500
+ ],
+ "side_below_224": 74,
+ "captions": 59890,
+ "unique_captions": 50438,
+ "captions_per_image": [
+  10
+ ],
+ "length_mean": 15.3,
+ "length_median": 14,
+ "length_max": 66,
+ "length_p99": 32,
+ "vocabulary": 4042,
+ "singletons": 1847,
+ "words_min5": 1237,
+ "augmented_copies": 10084,
+ "colorization_on_birds": {
+  "n": 200,
+  "psnr_model": 21.92,
+  "psnr_gray": 23.18,
+  "beats_gray_percent": 40,
+  "colorfulness_model": 33.5,
+  "colorfulness_real": 37.0
+ }
+}

@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>From Pixels to Language: project report</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #1a1a1a; margin: 0; }
+  h1 { font-size: 16pt; border-bottom: 2px solid #2b4c7e; padding-bottom: 3px; margin: 0 0 10px; color: #2b4c7e; break-after: avoid; }
+  h2 { font-size: 12pt; margin: 14px 0 6px; color: #2b4c7e; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 10px 0 4px; break-after: avoid; }
+  p { margin: 0 0 7px; }
+  ul, ol { margin: 0 0 8px; padding-left: 20px; }
+  section { break-before: page; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; font-size: 8.8pt; break-inside: avoid; }
+  th, td { border: 1px solid #bbb; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #e8eef7; }
+  td.n, th.n { text-align: right; }
+  figure { margin: 8px 0 10px; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 228mm; }
+  figcaption { font-size: 8.5pt; color: #444; margin-top: 3px; text-align: left; }
+  figure.shot img { max-height: 108mm; }
+  .two { display: flex; gap: 8px; align-items: flex-start; break-inside: avoid; }
+  .two > figure { margin-top: 4px; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f2f2f2; padding: 0 2px; }
+  pre { font-family: Consolas, monospace; font-size: 8.3pt; background: #f4f4f4; padding: 7px 9px; border: 1px solid #ddd; white-space: pre-wrap; break-inside: avoid; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 6px 0 10px; break-inside: avoid; }
+  .flow > div { border: 1.5px solid #2b4c7e; border-radius: 6px; padding: 5px 7px; font-size: 8.3pt; text-align: center; flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; }
+  .flow > div b { display: block; font-size: 8.8pt; }
+  .flow > span { align-self: center; padding: 0 4px; color: #2b4c7e; font-size: 13pt; }
+  .flow > div.frozen { background: #e8eef7; }
+  .note { border-left: 4px solid #c98a00; background: #fff6e0; padding: 6px 10px; margin: 6px 0 10px; break-inside: avoid; }
+  .cover { text-align: center; }
+  .cover .logo { display: block; width: 70mm; margin: 30mm auto 14mm; }
+  .cover .code { font-size: 22pt; font-weight: 700; color: #2b4c7e; margin-bottom: 18mm; }
+  .cover table { width: 130mm; margin: 0 auto; font-size: 12pt; }
+  .cover th, .cover td { padding: 7px 10px; }
+  .cover .to { font-size: 13pt; margin-top: 16mm; line-height: 1.7; }
+  .front h1 { font-size: 24pt; border: none; margin-bottom: 4px; }
+  .front .sub { font-size: 12pt; color: #333; margin-bottom: 6mm; }
+  .toc { columns: 2; font-size: 10pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ title -->
+<div class="cover">
+  <img class="logo" src="figures/ain_shams_logo.png" alt="Faculty logo">
+  <div class="code">CSE 485 / CSE 488</div>
+  <table>
+    <tr><th>Name</th><th>ID</th></tr>
+    <tr><td>Bassil Adnan Al Safadi</td><td>22P0206</td></tr>
+    <tr><td>Abdelrahman Mohamed Bahig</td><td>23P0390</td></tr>
+    <tr><td>Zakaria Alaa Eissa</td><td>22P0128</td></tr>
+    <tr><td>Omar Saher</td><td>22P0161</td></tr>
+  </table>
+  <div class="to"><b>Submitted to:</b><br>Dr. Mahmoud Khalil<br>Eng. Seif Yasser</div>
+</div>
+
+<section class="front">
+  <h1>From Pixels to Language</h1>
+  <div class="sub">Bird species classification, image colorization and image captioning on CUB-200-2011</div>
+  <p><b>Deep Learning</b>, Faculty of Engineering, Ain Shams University<br>December 2026</p>
+  <p><b>Source code (GitHub)</b>: <a href="https://github.com/omarsaher/image-classfication-and-caption">https://github.com/omarsaher/image-classfication-and-caption</a><br>
+     <b>Trained models (Google Drive)</b>: <a href="https://drive.google.com/drive/folders/1l0rIQrv4TY03Jp-tRbJA62MJjlFqGFcT?usp=drive_link">https://drive.google.com/drive/folders/1l0rIQrv4TY03Jp-tRbJA62MJjlFqGFcT?usp=drive_link</a></p>
+
+  <h2>Headline results</h2>
+  <table>
+    <tr><th>Task</th><th>Final model</th><th>Main result (test)</th></tr>
+    <tr><td>Classification (200 species)</td><td>Swin-Base 384, pretrained and fine-tuned</td><td><b>90.89%</b> top-1, 98.24% top-5</td></tr>
+    <tr><td>Captioning</td><td>Frozen Swin-B + attention LSTM, beam 3</td><td><b>CIDEr-D 0.849</b>, BLEU-4 0.681</td></tr>
+    <tr><td>Colorization</td><td>ResNet-34 U-Net, L1 then GAN</td><td>PSNR 22.55 dB, colorfulness 33.3 (real photos: 43.0); weak on birds</td></tr>
+    <tr><td>Best from-scratch encoder</td><td>ResNet-18 style, tuned</td><td>61.9% validation (test not recorded); GoogLeNet 59.5% test</td></tr>
+  </table>
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li>Introduction</li><li>Data</li><li>Models</li><li>Experiments</li><li>Hyperparameter tuning</li>
+    <li>Experiment tracking</li><li>Evaluation</li><li>Explainability</li><li>Benchmarking</li>
+    <li>Final selection and the application</li><li>Failures and limitations</li><li>Team contributions</li><li>References</li>
+  </ol>
+</section>
+
+<!-- ============================================================ 1 -->
+<section>
+<h1>1. Introduction</h1>
+<p>The project asks one visual encoder to serve three tasks: name the bird in a photo (classification), put color back
+into a black-and-white photo (colorization), and describe the bird in a sentence (captioning).</p>
+<p>We use <b>CUB-200-2011</b> (Caltech-UCSD Birds) with human captions, from the Hugging Face copies
+<code>Multimodal-Fatima/CUB_train</code> and <code>CUB_test</code>. It suits the project for these reasons:</p>
+<ul>
+  <li>It is a <b>fine-grained</b> problem: many of the 200 species differ only in a wing bar, an eye ring or bill shape.</li>
+  <li>Every image has <b>10 written captions</b>, so the same images serve classification and captioning.</li>
+  <li>It is <b>small</b> (about 30 training images per species), which makes the difference between training from
+      scratch and transfer learning visible and important.</li>
+  <li>It is widely used, so there are published numbers to compare against.</li>
+</ul>
+<p>The work follows the order of the tasks: data preparation, a from-scratch CNN encoder, transfer learning, colorization,
+captioning, and a single application that runs the three models on a photo.</p>
+</section>
+
+<!-- ============================================================ 2 -->
+<section>
+<h1>2. Data</h1>
+<h2>2.1 Sources and splits</h2>
+<table>
+  <tr><th>Set</th><th class="n">Images</th><th>Use</th></tr>
+  <tr><td>Raw training split (<code>CUB_train</code>)</td><td class="n">5,994</td><td>source</td></tr>
+  <tr><td>After cleaning</td><td class="n">5,989</td><td>5 grayscale images removed</td></tr>
+  <tr><td>Train, originals only</td><td class="n">4,989</td><td>most runs</td></tr>
+  <tr><td>Train, originals + augmented copies</td><td class="n">13,396</td><td>from-scratch "Run B", AlexNet, GoogLeNet run B</td></tr>
+  <tr><td>Validation (originals, 5 per species)</td><td class="n">1,000</td><td>model selection</td></tr>
+  <tr><td>Test (<code>CUB_test</code>)</td><td class="n">5,794</td><td>final scores only</td></tr>
+</table>
+<p>The validation split is fixed (<code>splits/val_original_ids.json</code>, seed 42) and grouped by
+<code>original_id</code>, so an augmented copy of a validation photo can never be trained on.</p>
+
+<h2>2.2 Exploratory analysis</h2>
+<figure><img src="figures/report/samples.png"><figcaption>Random training images with the start of one of their captions.</figcaption></figure>
+<figure><img src="figures/report/class_distribution.png"><figcaption>29 or 30 images per species: the classes are balanced, so no re-weighting was needed. The difficulty is the small count.</figcaption></figure>
+<figure><img src="figures/report/image_sizes.png"><figcaption>Median size 500×375. Images are not square; 74 have a side below 224 px.</figcaption></figure>
+<figure><img src="figures/report/caption_stats.png"><figcaption>59,890 captions (10 per image), 15.3 words on average (median 14, maximum 66). A 32-word limit covers 99%.</figcaption></figure>
+<table>
+  <tr><th>Caption statistic (5,989 cleaned images)</th><th class="n">Value</th></tr>
+  <tr><td>Captions / distinct captions</td><td class="n">59,890 / 50,438</td></tr>
+  <tr><td>Vocabulary (letters only, lowercased)</td><td class="n">4,042</td></tr>
+  <tr><td>Words seen only once (mostly typos)</td><td class="n">1,847</td></tr>
+  <tr><td>Words seen at least 5 times</td><td class="n">1,237</td></tr>
+  <tr><td>Vocabulary used by the captioner (training split only, min. 5)</td><td class="n">1,147</td></tr>
+</table>
+
+<p><b>Noisy captions.</b> 1,847 words appear only once; many are typos (<i>agrayish, winspan, magestic, loarge,
+premaries, ligt, hthe</i>). A few captions are odd or talk about something else ("brown duck playing on the lake making a
+poodle"). About 16% of captions are exact repeats of another caption, mostly short generic ones. Image duplicates come
+only from augmentation, and near-identical copies are filtered out (2.5).</p>
+
+<h2>2.3 What the findings led to</h2>
+<table>
+  <tr><th>Finding</th><th>Decision</th></tr>
+  <tr><td>Balanced classes</td><td>plain cross-entropy, no class weights; accuracy and macro-F1 are both meaningful</td></tr>
+  <tr><td>Only about 25 training images per species</td><td>augmentation, label smoothing, dropout, early stopping, and transfer learning</td></tr>
+  <tr><td>Images are not square, sizes vary</td><td>resize then crop; random resized crop in training</td></tr>
+  <tr><td>Species differ in small details</td><td>mild color jitter; a 384 px input for the final Swin model</td></tr>
+  <tr><td>Captions mostly under 32 words</td><td>decoder limited to 32 words</td></tr>
+  <tr><td>Many one-off words and typos</td><td>vocabulary keeps words seen at least 5 times</td></tr>
+</table>
+
+<h2>2.4 Cleaning and preprocessing</h2>
+<ul>
+  <li><b>Grayscale images</b> are removed (all three channels equal within ±2 for every pixel): plumage color is a key cue.</li>
+  <li><b>Corrupted files, duplicate file names, empty descriptions:</b> none found.</li>
+  <li><b>Captions:</b> the <code>description</code> column is stored raw. At load time it is split on newlines, lowercased
+      and reduced to letter words; words seen fewer than 5 times become <code>&lt;unk&gt;</code>. Spelling mistakes are
+      not corrected; the frequency threshold removes most of them.</li>
+  <li><b>Images:</b> evaluation uses resize then center crop; inputs are normalized with our own training statistics for
+      from-scratch models (mean 0.487, 0.501, 0.434; std 0.229, 0.224, 0.262) and ImageNet statistics for Swin.
+      The VGG runs used our statistics, which is close to but not exactly what their ImageNet weights expect.</li>
+</ul>
+
+<h2>2.5 Augmentation</h2>
+<table>
+  <tr><th>Where</th><th>Transforms</th><th>Why</th></tr>
+  <tr><td>Offline copies (<code>prepare_dataset.py</code>)</td><td>up to 2 per image: flip (p=0.5), rotation ±15°, color jitter 0.15, hue 0.02; a copy too similar to the original (cosine &gt; 0.90) is redrawn</td><td>more variety for from-scratch training; 10,084 copies</td></tr>
+  <tr><td>Online, every epoch (<code>transforms.py</code>)</td><td>random resized crop (scale 0.35–1.0), flip, color jitter 0.1</td><td>a new view each time</td></tr>
+</table>
+<p>A flipped or slightly rotated bird is still the same species. Color jitter is kept small on purpose, because a large
+change would turn one species' colors into another's.</p>
+<figure><img src="figures/report/augmentation_offline.png" style="max-height:90mm"><figcaption>Offline copies next to their originals.</figcaption></figure>
+<figure><img src="figures/report/augmentation_online.png"><figcaption>Five training-time views of one photo.</figcaption></figure>
+
+<h2>2.6 Data for colorization</h2>
+<p>Colorization learns to predict the two color channels (a, b) of the Lab color space from the lightness channel (L).
+Any color photo gives a training pair.</p>
+<figure><img src="figures/report/gray_color_pairs.png"><figcaption>Input and target pairs.</figcaption></figure>
+<p>The colorization model was <b>not</b> trained on CUB. It used the Kaggle dataset <code>csr/Image-Colorization</code>
+(general photos): 6,000 files, 4,000 unique photos, 19 grayscale ones dropped, split 3,185 / 398 / 398, resized to
+256×256, with random crop (scale 0.6–1.0) and flip. Section 11 discusses the consequences.</p>
+</section>
+
+<!-- ============================================================ 3 -->
+<section>
+<h1>3. Models</h1>
+<p>All code is in PyTorch. Encoders share one interface (<code>src/models/encoders/base.py</code>) that returns the
+feature maps of each stage and a pooled vector, so the same encoder can feed different heads.</p>
+
+<h2>3.1 From-scratch encoders (random initial weights)</h2>
+<h3>ResNet-18 style (main from-scratch model)</h3>
+<div class="flow">
+  <div><b>Input</b>3×224×224</div><span>→</span>
+  <div><b>Stem</b>three 3×3 convs, max-pool<br>56×56</div><span>→</span>
+  <div><b>Stage 1</b>2 residual blocks<br>56×56</div><span>→</span>
+  <div><b>Stage 2</b>2 blocks<br>28×28</div><span>→</span>
+  <div><b>Stage 3</b>2 blocks<br>14×14</div><span>→</span>
+  <div><b>Stage 4</b>2 blocks<br>7×7</div><span>→</span>
+  <div><b>Head</b>average pool, dropout, linear 200</div>
+</div>
+<p>Three 3×3 convolutions replace the 7×7 stem, and the last BatchNorm of each block starts at zero so blocks begin as
+identity mappings. The width is a tunable setting: half width (channels 32-64-128-256, the config default) gives
+2.85 M parameters, full width 11.3 M. <b>The reported runs A and B used full width</b>: the Kaggle runner trains them
+with the best settings found by tuning, and the saved run B weights are full width with dropout 0.19. (Some earlier
+team notes call this run half width.)</p>
+<h3>AlexNet and GoogLeNet</h3>
+<table>
+  <tr><th>Model</th><th>Structure</th><th class="n">Parameters</th></tr>
+  <tr><td>AlexNet</td><td>5 conv layers (with BatchNorm instead of LRN), 3 max-pools, two 4096-unit layers with dropout 0.5</td><td class="n">59.1 M</td></tr>
+  <tr><td>GoogLeNet (Inception v1)</td><td>7×7 stem, 9 Inception blocks (parallel 1×1, 3×3, 5×5 and pooling branches, concatenated), BatchNorm, global pooling</td><td class="n">6.19 M</td></tr>
+  <tr><td>ResNet-50-D</td><td>designed only (<code>docs/cnn_encoder_architecture.md</code>); <b>never trained</b></td><td class="n">23.9 M</td></tr>
+</table>
+
+<h2>3.2 Transfer learning</h2>
+<h3>VGG13, VGG16, VGG19 (ImageNet)</h3>
+<div class="flow">
+  <div><b>Input</b>3×224×224</div><span>→</span>
+  <div><b>5 conv blocks</b>3×3 conv + ReLU, pool after each<br>512×7×7</div><span>→</span>
+  <div><b>2 FC layers</b>4096 units, dropout</div><span>→</span>
+  <div><b>New head</b>dropout 0.5, linear 4096→200</div>
+</div>
+<p>Phase 1 trains the fully connected layers and new head with the conv blocks frozen; phase 2 fine-tunes everything with
+a 30× smaller learning rate. 129.8 M / 135.1 M / 140.4 M parameters.</p>
+<h3>Swin-Base, 384 px (ImageNet-22k): the final classifier</h3>
+<div class="flow">
+  <div><b>Input</b>3×384×384</div><span>→</span>
+  <div><b>Patch embed</b>4×4 patches<br>128×96×96</div><span>→</span>
+  <div><b>Stage 1</b>2 blocks<br>128×96×96</div><span>→</span>
+  <div><b>Stage 2</b>2 blocks<br>256×48×48</div><span>→</span>
+  <div><b>Stage 3</b>18 blocks<br>512×24×24</div><span>→</span>
+  <div><b>Stage 4</b>2 blocks, LayerNorm<br>1024×12×12</div><span>→</span>
+  <div><b>Head</b>average pool, linear 200</div>
+</div>
+<p>A Swin block applies self-attention inside small windows and shifts the windows between blocks, so information crosses
+window borders at a cost that grows linearly with image size. 87.1 M parameters. We also designed, but did not build, a
+part-selection module (PIM) on top of it (<code>docs/fine_grained_model_architecture.md</code>).</p>
+
+<h2>3.3 Colorization: U-Net generator with a PatchGAN critic</h2>
+<div class="flow">
+  <div><b>Gray photo</b>256×256, repeated to 3 channels</div><span>→</span>
+  <div><b>ResNet-34 encoder</b>ImageNet weights<br>5 feature maps, down to 8×8</div><span>→</span>
+  <div><b>Decoder</b>5 up-blocks with skip connections; the last one takes the input L</div><span>→</span>
+  <div><b>1×1 conv, tanh</b>predicted a, b</div><span>→</span>
+  <div><b>Output</b>input L + predicted a, b → RGB</div>
+</div>
+<p>Each up-block upsamples, concatenates the encoder map of the same size and applies two 3×3 convolutions. Stage 1
+trains the generator with an L1 loss. Stage 2 adds a PatchGAN discriminator, which judges local patches as real or
+colorized, with loss = GAN + 100 × L1. Generator 24.5 M parameters, discriminator 2.77 M.</p>
+
+<h2>3.4 Captioning: frozen encoder and attention LSTM decoder</h2>
+<div class="flow">
+  <div><b>Photo</b></div><span>→</span>
+  <div class="frozen"><b>Frozen encoder</b>Swin-B: 144 regions × 1024<br>(baseline ResNet: 49 × 512)</div><span>→</span>
+  <div><b>Soft attention</b>weights over regions from the LSTM state; weighted sum, gated</div><span>→</span>
+  <div><b>LSTM cell</b>previous word embedding (512) + context; hidden 512</div><span>→</span>
+  <div><b>Linear</b>next word, 1,147-word vocabulary</div>
+</div>
+<p>This follows "Show, Attend and Tell". The LSTM state starts from the mean of the region features, features are
+layer-normalized first (the two encoders have very different scales), and decoding is greedy or beam search. Only the
+decoder is trained. Text generation is autoregressive: each word is fed back to produce the next.</p>
+</section>
+
+<!-- ============================================================ 4 -->
+<section>
+<h1>4. Experiments</h1>
+<h2>4.1 Settings</h2>
+<p>All classification runs use AdamW, warm-up then cosine decay, label smoothing 0.1, mixed precision, seed 42, and
+keep the checkpoint with the best validation accuracy. Training was on Kaggle Tesla T4 GPUs.</p>
+<table>
+  <tr><th>Run</th><th>Input</th><th>Train set</th><th class="n">Batch</th><th>Learning rate</th><th class="n">Epochs</th></tr>
+  <tr><td>ResNet-18, A / B</td><td>224</td><td>originals / + copies</td><td class="n">64</td><td>from tuning (dropout 0.19; lr and wd not kept)</td><td class="n">100</td></tr>
+  <tr><td>AlexNet</td><td>224</td><td>+ copies</td><td class="n">64</td><td>5e-4, wd 0.05</td><td class="n">80</td></tr>
+  <tr><td>GoogLeNet ×1.0, A / B</td><td>224</td><td>originals / + copies</td><td class="n">64</td><td>1e-3, wd 0.01 (tuned)</td><td class="n">35</td></tr>
+  <tr><td>VGG13/16/19</td><td>224</td><td>originals</td><td class="n">32</td><td>head 3e-4, fine-tune 1e-5</td><td class="n">5 + ≤40</td></tr>
+  <tr><td>Swin-B</td><td>384</td><td>originals</td><td class="n">16</td><td>backbone 5e-5, head 5e-4, wd 0.05, drop-path 0.2</td><td class="n">30</td></tr>
+  <tr><td>Colorization stage 1 / 2</td><td>256</td><td>external set</td><td class="n">16</td><td>encoder/decoder 1e-4/5e-4, then 2e-5/1e-4</td><td class="n">60 / 40</td></tr>
+  <tr><td>Captioning decoders</td><td>cached features</td><td>originals</td><td class="n">64</td><td>4e-4, patience 6 on CIDEr-D</td><td class="n">13 / 11</td></tr>
+</table>
+
+<h2>4.2 From scratch against transfer learning</h2>
+<table>
+  <tr><th>Model</th><th>Start</th><th class="n">Val</th><th class="n">Test top-1</th><th class="n">Test top-5</th><th class="n">Macro-F1</th><th class="n">Minutes</th></tr>
+  <tr><td>AlexNet</td><td>random</td><td class="n">33.7%</td><td class="n">33.1%</td><td class="n">–</td><td class="n">0.325</td><td class="n">48</td></tr>
+  <tr><td>ResNet-18, run A</td><td>random</td><td class="n">53.2%</td><td class="n">not recorded</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+  <tr><td>ResNet-18, run B</td><td>random</td><td class="n">61.9%</td><td class="n">not recorded</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+  <tr><td>GoogLeNet ×1.0, run B</td><td>random</td><td class="n">59.2%</td><td class="n">59.5%</td><td class="n">–</td><td class="n">0.590</td><td class="n">≈27</td></tr>
+  <tr><td>VGG13</td><td>ImageNet</td><td class="n">68.1%</td><td class="n">66.8%</td><td class="n">90.5%</td><td class="n">0.667</td><td class="n">28</td></tr>
+  <tr><td>VGG16</td><td>ImageNet</td><td class="n">69.6%</td><td class="n">69.3%</td><td class="n">92.0%</td><td class="n">0.691</td><td class="n">29</td></tr>
+  <tr><td>VGG19</td><td>ImageNet</td><td class="n">69.3%</td><td class="n">68.8%</td><td class="n">91.5%</td><td class="n">0.687</td><td class="n">22</td></tr>
+  <tr><td><b>Swin-B</b></td><td>ImageNet-22k</td><td class="n"><b>90.8%</b></td><td class="n"><b>90.9%</b></td><td class="n"><b>98.2%</b></td><td class="n"><b>0.908</b></td><td class="n">131</td></tr>
+</table>
+<p>Pretraining is the largest single effect. The best from-scratch model reaches about 60%; a pretrained VGG adds about
+10 points and a modern pretrained backbone at higher resolution adds a further 22. From-scratch models memorize the
+training set (GoogLeNet 99% train against 59% validation; AlexNet 98% against 34%), while VGG16 ends at 82% against 69%.
+Parameter count does not predict accuracy: AlexNet has nearly ten times GoogLeNet's parameters and 26 points less
+test accuracy.</p>
+
+<h2>4.3 Effect of the augmented copies</h2>
+<table>
+  <tr><th>Model</th><th class="n">Originals only</th><th class="n">+ augmented copies</th><th class="n">Gain</th></tr>
+  <tr><td>ResNet-18 (validation)</td><td class="n">53.2%</td><td class="n">61.9%</td><td class="n">+8.7</td></tr>
+  <tr><td>GoogLeNet ×1.0 (validation)</td><td class="n">51.6%</td><td class="n">59.2%</td><td class="n">+7.6</td></tr>
+</table>
+<p>Both gains carry one caveat: with the same number of epochs, the larger set also takes about 2.7 times more optimizer
+steps, so not all of the gain comes from the variety itself.</p>
+
+<h2>4.4 Baseline against tuned</h2>
+<ul>
+  <li><b>ResNet-18:</b> runs A and B use tuned settings; no full-length run with the untuned defaults was recorded.</li>
+  <li><b>GoogLeNet:</b> the tuning trials (6 epochs) ranged from 5.4% to 20.4%; the winning settings trained for 35 epochs
+      reached 59.2%. We did not run an untuned configuration for the full 35 epochs, so the gain from tuning alone is not isolated.</li>
+  <li><b>VGG, head only against fine-tuned:</b> 52.9 / 54.9 / 54.7% after phase 1, then 68.1 / 69.6 / 69.3% after phase 2
+      (about +15 points for adapting the conv layers).</li>
+  <li><b>Colorization, L1 baseline against GAN fine-tuning:</b> see section 7.2.</li>
+  <li><b>Captioning, scratch against Swin encoder, greedy against beam:</b> see section 7.3.</li>
+</ul>
+
+<h2>4.5 Training curves</h2>
+<figure><img src="figures/task1_2/runs_A_B_curves.png"><figcaption>ResNet-18 runs A and B.</figcaption></figure>
+<figure><img src="figures/report/curves_alexnet.png"><figcaption>AlexNet: training accuracy approaches 98% while validation stalls near 34%.</figcaption></figure>
+<figure><img src="figures/report/googlenet_runs.png"><figcaption>GoogLeNet run A (originals) against run B (with copies).</figcaption></figure>
+<figure><img src="figures/report/vgg_curves.png"><figcaption>VGG13, VGG16 and VGG19.</figcaption></figure>
+<figure><img src="figures/report/curves_swin.png"><figcaption>Swin-B passes 85% validation accuracy within a few epochs and settles near 91%.</figcaption></figure>
+</section>
+
+<!-- ============================================================ 5 -->
+<section>
+<h1>5. Hyperparameter tuning</h1>
+<p>Grid search tries every combination from fixed lists; random search draws each value from a range. Both got the same
+number of trials, data, split and seed.</p>
+<h2>5.1 From-scratch ResNet (code present, results not kept)</h2>
+<table>
+  <tr><th></th><th>Grid</th><th>Random</th></tr>
+  <tr><td>Learning rate</td><td>3e-4, 1e-3, 3e-3</td><td>log-uniform 1e-4 to 5e-3</td></tr>
+  <tr><td>Weight decay</td><td>0.01, 0.05</td><td>log-uniform 1e-3 to 0.1</td></tr>
+  <tr><td>Width multiplier</td><td>0.5, 1.0</td><td>0.5 or 1.0</td></tr>
+  <tr><td>Dropout</td><td>fixed</td><td>uniform 0 to 0.5</td></tr>
+  <tr><td>Budget</td><td>12 trials × 12 epochs</td><td>12 trials × 12 epochs</td></tr>
+</table>
+<p>The search is implemented in <code>src/tuning/search.py</code>, but its result files were not committed or kept, so we
+report no numbers for it.</p>
+
+<h2>5.2 GoogLeNet (recorded): 6 trials of 6 epochs per method</h2>
+<p>Grid space: learning rate {5e-4, 1e-3} × weight decay {0.01, 0.05} × width {0.5, 1.0}, dropout 0.3. That is 8
+combinations; the 6-trial budget ran the first 6. Random space: learning rate log-uniform 1e-4 to 5e-3, weight decay
+log-uniform 1e-3 to 0.1, width 0.5 or 1.0, dropout uniform 0.2 to 0.5.</p>
+<div class="two">
+<table>
+  <tr><th>Grid: lr</th><th>wd</th><th>width</th><th class="n">val</th></tr>
+  <tr><td>5e-4</td><td>0.01</td><td>0.5</td><td class="n">7.5%</td></tr>
+  <tr><td>5e-4</td><td>0.01</td><td>1.0</td><td class="n">16.9%</td></tr>
+  <tr><td>5e-4</td><td>0.05</td><td>0.5</td><td class="n">8.7%</td></tr>
+  <tr><td>5e-4</td><td>0.05</td><td>1.0</td><td class="n">16.1%</td></tr>
+  <tr><td>1e-3</td><td>0.01</td><td>0.5</td><td class="n">12.5%</td></tr>
+  <tr><td><b>1e-3</b></td><td><b>0.01</b></td><td><b>1.0</b></td><td class="n"><b>20.4%</b></td></tr>
+</table>
+<table>
+  <tr><th>Random: lr</th><th>wd</th><th>width</th><th>drop</th><th class="n">val</th></tr>
+  <tr><td>1.2e-4</td><td>0.0015</td><td>1.0</td><td>0.28</td><td class="n">5.8%</td></tr>
+  <tr><td>2.7e-3</td><td>0.056</td><td>1.0</td><td>0.36</td><td class="n">17.6%</td></tr>
+  <tr><td>3.7e-4</td><td>0.051</td><td>0.5</td><td>0.24</td><td class="n">5.4%</td></tr>
+  <tr><td>9.0e-4</td><td>0.025</td><td>0.5</td><td>0.20</td><td class="n">10.5%</td></tr>
+  <tr><td>5.5e-4</td><td>0.0015</td><td>1.0</td><td>0.22</td><td class="n">17.7%</td></tr>
+  <tr><td>3.4e-4</td><td>0.0079</td><td>0.5</td><td>0.23</td><td class="n">5.8%</td></tr>
+</table>
+</div>
+<figure><img src="figures/report/googlenet_tuning.png"><figcaption>Best score against trials and time, and all trial scores.</figcaption></figure>
+<table>
+  <tr><th></th><th class="n">Grid</th><th class="n">Random</th></tr>
+  <tr><td>Best validation accuracy</td><td class="n"><b>20.4%</b></td><td class="n">17.7%</td></tr>
+  <tr><td>Total time</td><td class="n">≈11.2 min</td><td class="n">≈11.1 min</td></tr>
+</table>
+<p><b>Reading it.</b> The time is the same because every trial is a fixed 6-epoch run. Width 1.0 matters most: no
+width-0.5 trial passed 12.5%. Grid won because it happened to contain a good learning rate. With 6 trials and one seed, a
+2.7-point difference is not statistically meaningful, and random search's usual advantage (more distinct values per
+parameter) cannot show in so small a space.</p>
+<p>The other models (AlexNet, VGG, Swin, colorization, captioning) used hand-chosen settings without a search.</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section>
+<h1>6. Experiment tracking</h1>
+<p><code>src/tracking/logger.py</code> gives one interface with three back ends: MLflow (default, a local SQLite store),
+Weights &amp; Biases, or none. Tracked runs record the full configuration, per-epoch losses and metrics, the curve
+images, the best score and, optionally, the checkpoint. Tuning trials are logged as separate runs tagged by method.</p>
+<table>
+  <tr><th>Experiment</th><th>Tracker</th><th>Where the record is</th><th class="n">Best epoch / run</th></tr>
+  <tr><td>ResNet-18 A, B and tuning</td><td>MLflow</td><td>Kaggle notebook output (not in the repository)</td><td class="n">–</td></tr>
+  <tr><td>AlexNet</td><td>Weights &amp; Biases</td><td>W&amp;B project; printed log in <code>dl-phase1-alexnet.ipynb</code></td><td class="n">74 / 80</td></tr>
+  <tr><td>VGG13 / 16 / 19</td><td>Weights &amp; Biases</td><td>W&amp;B project; <code>vggclassifier.ipynb</code></td><td class="n">42, 36, 25 run</td></tr>
+  <tr><td>GoogLeNet</td><td>none</td><td>notebook outputs, <code>metrics.json</code></td><td class="n">35 run</td></tr>
+  <tr><td>Swin-B</td><td>MLflow</td><td>Kaggle output; training log downloaded</td><td class="n">22 / 30</td></tr>
+  <tr><td>Colorization</td><td>none</td><td><code>stage1_history.json</code>, <code>stage2_history.json</code>, summary JSON</td><td class="n">22 / 60 (stage 1)</td></tr>
+  <tr><td>Captioning, both encoders</td><td>MLflow</td><td>Kaggle output; curves in <code>reports/figures/task2_2/</code></td><td class="n">7 / 13 and 5 / 11</td></tr>
+</table>
+<p>The W&amp;B project is <code>wandb.ai/bassil-al-safadi-ain-shams-university/cub-pixels-to-language</code> (private).
+The curves in sections 4.5 and 7 are exports of the recorded histories.</p>
+<!--TRACKING-SCREENSHOTS-->
+</section>
+
+<!-- ============================================================ 7 -->
+<section>
+<h1>7. Evaluation</h1>
+<h2>7.1 Classification</h2>
+<table>
+  <tr><th>Metric</th><th>What it measures</th></tr>
+  <tr><td>Top-1 accuracy</td><td>the highest-scoring species is correct</td></tr>
+  <tr><td>Top-5 accuracy</td><td>the correct species is among the five highest; useful for look-alike species</td></tr>
+  <tr><td>Macro precision, recall, F1</td><td>computed per species, then averaged, so every species counts equally</td></tr>
+  <tr><td>Confusion matrix, worst classes, most-confused pairs</td><td>where the errors are</td></tr>
+</table>
+<p><b>Swin-B on the 5,794 test images:</b> top-1 90.89%, top-5 98.24%, with flip test-time augmentation 91.09%, macro
+precision 0.914, recall 0.910, F1 0.908. Test matches validation (90.80%), so selecting on the 1,000 validation images
+did not overfit them.</p>
+<table>
+  <tr><th>Weakest species</th><th class="n">Accuracy</th><th>Most-confused pairs</th><th class="n">Images</th></tr>
+  <tr><td>Least Flycatcher</td><td class="n">45%</td><td>Chuck-will's-widow / Whip-poor-will</td><td class="n">10</td></tr>
+  <tr><td>California Gull</td><td class="n">47%</td><td>Long-tailed / Pomarine Jaeger</td><td class="n">10</td></tr>
+  <tr><td>Common Tern</td><td class="n">47%</td><td>California / Ring-billed Gull</td><td class="n">9</td></tr>
+  <tr><td>Fish Crow</td><td class="n">53%</td><td>Pelagic / Brandt Cormorant</td><td class="n">9</td></tr>
+  <tr><td>Herring Gull</td><td class="n">53%</td><td>Caspian / Elegant Tern</td><td class="n">8</td></tr>
+</table>
+<p>The errors sit inside families (flycatchers, gulls, terns, crows), where species differ by very small details or
+mainly by voice. The from-scratch models fail on the same kind of birds: AlexNet's worst are Sayornis and Lincoln
+Sparrow (3%), Laysan Albatross, Mockingbird and Pomarine Jaeger (7%).</p>
+<div class="two">
+  <figure><img src="figures/report/googlenet_confusion.png"><figcaption>GoogLeNet confusion matrix (test).</figcaption></figure>
+  <figure><img src="figures/report/vgg16_confusion.png"><figcaption>VGG16 confusion matrix (test).</figcaption></figure>
+</div>
+<figure><img src="figures/report/vgg_accuracy.png" style="max-height:60mm"><figcaption>Depth beyond 16 layers did not help.</figcaption></figure>
+
+<h2>7.2 Colorization</h2>
+<table>
+  <tr><th>Metric</th><th>What it measures</th><th>Better</th></tr>
+  <tr><td>L1 on a, b</td><td>mean color error per pixel</td><td>lower</td></tr>
+  <tr><td>PSNR</td><td>pixel-wise closeness to the true photo, in dB</td><td>higher</td></tr>
+  <tr><td>SSIM</td><td>similarity of local structure</td><td>higher</td></tr>
+  <tr><td>LPIPS</td><td>perceptual distance measured with a pretrained network</td><td>lower</td></tr>
+  <tr><td>Colorfulness</td><td>how saturated and varied the colors are (compare with real photos)</td><td>close to real</td></tr>
+</table>
+<table>
+  <tr><th>398 test photos</th><th class="n">ab L1</th><th class="n">PSNR</th><th class="n">SSIM</th><th class="n">LPIPS</th><th class="n">Colorfulness</th></tr>
+  <tr><td>No color (leave it gray)</td><td class="n">0.0875</td><td class="n">22.76</td><td class="n">0.9315</td><td class="n">0.2288</td><td class="n">0.0</td></tr>
+  <tr><td>Stage 1 (L1)</td><td class="n">0.0757</td><td class="n">23.78</td><td class="n">0.9366</td><td class="n">0.1768</td><td class="n">19.2</td></tr>
+  <tr><td>Stage 2 (GAN)</td><td class="n">0.0840</td><td class="n">22.55</td><td class="n">0.9152</td><td class="n">0.1805</td><td class="n">33.3</td></tr>
+  <tr><td>Real photos</td><td class="n">0</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">43.0</td></tr>
+</table>
+<p>L1 training hedges between possible colors, which gives safe, pale results: good pixel scores, low colorfulness. The
+GAN stage makes colors far more vivid (19 → 33) but loses on pixel metrics, falling below "leave it gray" on PSNR; it
+beats gray on 47% of photos, against 72% for stage 1. LPIPS, the closest to human judgement, is about the same for both.
+We kept the GAN model for its appearance.</p>
+<figure><img src="figures/report/color_stage1.png"><figcaption>Stage 1: validation L1 stops improving at epoch 22 while training L1 keeps falling.</figcaption></figure>
+<figure><img src="figures/report/color_stage2.png"><figcaption>Stage 2: discriminator outputs, validation error and colorfulness.</figcaption></figure>
+<figure><img src="figures/report/color_test_examples.png"><figcaption>Random test photos: input, stage 1, stage 2, real.</figcaption></figure>
+<figure><img src="figures/report/color_test_worst.png" style="max-height:100mm"><figcaption>Lowest-scoring cases: strongly colored objects (a yellow building, a pink shirt) cannot be guessed from gray.</figcaption></figure>
+<h3>The same colorizer on our birds</h3>
+<p>We ran the final generator on {{birds_n}} CUB validation photos it had never seen:</p>
+<table>
+  <tr><th>CUB validation photos</th><th class="n">PSNR, colorized</th><th class="n">PSNR, left gray</th><th class="n">Better than gray</th><th class="n">Colorfulness (real)</th></tr>
+  <tr><td>{{birds_n}} images</td><td class="n">{{birds_psnr}} dB</td><td class="n">{{birds_psnr_gray}} dB</td><td class="n">{{birds_beats}}%</td><td class="n">{{birds_color}} ({{birds_color_real}})</td></tr>
+</table>
+<figure><img src="figures/report/color_birds.png"><figcaption>Species colors are often wrong: a painted bunting loses its blue and green, a goldfinch its yellow, a mallard gets a red head.</figcaption></figure>
+<p>Effect on the classifier, {{effect_n}} validation photos, Swin-B top-1: real color <b>{{effect_real}}%</b>, grayscale
+<b>{{effect_gray}}%</b>, grayscale after colorizing <b>{{effect_colorized}}%</b>. {{effect_reading}}</p>
+
+<h2>7.3 Captioning</h2>
+<table>
+  <tr><th>Metric</th><th>What it measures</th></tr>
+  <tr><td>BLEU-1 … BLEU-4</td><td>n-gram precision with a length penalty; 1 is word choice, 4 also word order</td></tr>
+  <tr><td>ROUGE-L</td><td>longest common word sequence with the closest reference</td></tr>
+  <tr><td>CIDEr-D</td><td>TF-IDF weighted n-gram similarity: words every caption uses count little, specific details count much. Used to select the best epoch</td></tr>
+</table>
+<table>
+  <tr><th>Test, 5,794 images, 10 references</th><th>Decoding</th><th class="n">BLEU-1</th><th class="n">BLEU-4</th><th class="n">ROUGE-L</th><th class="n">CIDEr-D</th><th class="n">Distinct captions</th></tr>
+  <tr><td><b>Swin-B</b></td><td>beam 3</td><td class="n">0.923</td><td class="n"><b>0.681</b></td><td class="n"><b>0.759</b></td><td class="n"><b>0.849</b></td><td class="n">244</td></tr>
+  <tr><td>Swin-B</td><td>greedy</td><td class="n">0.918</td><td class="n">0.548</td><td class="n">0.649</td><td class="n">0.552</td><td class="n">1,744</td></tr>
+  <tr><td>Scratch ResNet</td><td>beam 3</td><td class="n">0.916</td><td class="n">0.662</td><td class="n">0.747</td><td class="n">0.746</td><td class="n">113</td></tr>
+  <tr><td>Scratch ResNet</td><td>greedy</td><td class="n">0.903</td><td class="n">0.529</td><td class="n">0.637</td><td class="n">0.483</td><td class="n">889</td></tr>
+</table>
+<ul>
+  <li>With the same decoder, the Swin encoder wins on every metric (CIDEr-D +0.10 with beam search).</li>
+  <li>Beam search raises every score but makes captions repetitive: it settles on the template many annotators used,
+      "this bird has wings that are <i>color</i> and has a <i>feature</i>".</li>
+  <li>BLEU-1 is above 0.90 for every model and barely separates them; CIDEr-D is the informative one.</li>
+</ul>
+<figure><img src="figures/task2_2/caption_run_comparison.png"><figcaption>Validation curves for the two encoders.</figcaption></figure>
+<figure><img src="figures/task2_2/caption_swin_curves.png"><figcaption>Swin decoder: validation loss is lowest at epoch 7, then overfitting.</figcaption></figure>
+<figure><img src="figures/task2_2/caption_scratch_curves.png"><figcaption>Scratch-ResNet decoder.</figcaption></figure>
+<figure><img src="figures/task2_2/caption_swin_test_examples_beam3.jpg"><figcaption>Swin, beam 3: model and human captions on test images. Colors and body parts are usually right; distinctive details are often missed.</figcaption></figure>
+</section>
+
+<!-- ============================================================ 8 -->
+<section>
+<h1>8. Explainability</h1>
+<p>Grad-CAM weights the last feature maps by the gradient of a class score and shows which image regions raised it
+(<code>src/visualization/gradcam.py</code>). For wrong predictions we also show the map for the true class.</p>
+<h2>8.1 Swin-B (final model), validation images</h2>
+<div class="two">
+  <figure style="width:39%"><img src="figures/gradcam_swin/gradcam_correct.png"><figcaption>Correct.</figcaption></figure>
+  <figure style="width:60%"><img src="figures/gradcam_swin/gradcam_wrong.png"><figcaption>Wrong: prediction, and map for the true class.</figcaption></figure>
+</div>
+<ul>
+  <li><b>Correct:</b> attention covers the bird (body, head, breast) on plain and cluttered backgrounds. The maps are
+      broad, partly because Swin's last map is only 12×12, and they spill onto nearby perches.</li>
+  <li><b>Wrong:</b> the model usually still looks at the bird; the two species are simply very close (House / Tree
+      Sparrow, Cliff / Barn Swallow, Magnolia / Cape May Warbler). Exceptions are the chat and the vireo among leaves,
+      where much of the attention is on the background.</li>
+  <li>Some of these "errors" look like <b>label errors</b> to us (the "House Sparrow" shows a Tree Sparrow's brown crown,
+      the "Magnolia Warbler" looks like a Cape May). CUB is known to contain some.</li>
+</ul>
+<h2>8.2 AlexNet, test images</h2>
+<div class="two">
+  <figure style="width:39%"><img src="figures/report/alexnet_gradcam_correct.png"><figcaption>Correct.</figcaption></figure>
+  <figure style="width:60%"><img src="figures/report/alexnet_gradcam_wrong.png"><figcaption>Wrong.</figcaption></figure>
+</div>
+<p>Even when right, AlexNet sometimes relies on context (the bark behind the woodpecker, leaves beside the warbler). When
+wrong, its attention is often on the background (Seaside Sparrow: grass), although the map for the true class is on the
+head. A from-scratch model with 25 images per species learns backgrounds as shortcuts.</p>
+<h2>8.3 GoogLeNet, test images</h2>
+<div class="two">
+  <figure style="width:50%"><img src="figures/report/googlenet_gradcam_correct.png"><figcaption>Correct.</figcaption></figure>
+  <figure style="width:50%"><img src="figures/report/googlenet_gradcam_wrong.png"><figcaption>Wrong.</figcaption></figure>
+</div>
+<p><b>This did not work well.</b> Most GoogLeNet maps are empty. Grad-CAM keeps only positive evidence, so a map is blank
+when the weighted sum is negative everywhere, or if the gradients vanish; we did not track down which. The non-empty maps
+on wrong predictions light up a feeder and branches rather than the bird.</p>
+<h2>8.4 Attention in the captioner</h2>
+<figure><img src="figures/task2_2/caption_swin_attention_1.jpg"><figcaption>Attention for each generated word. Content words ("wings", "long", "bill") attend to the bird; function words put their weight on the background, since they need no visual input.</figcaption></figure>
+</section>
+
+<!-- ============================================================ 9 -->
+<section>
+<h1>9. Benchmarking</h1>
+<h2>9.1 Classification</h2>
+<p>Our numbers are on the official CUB test split (5,794 images), used once. Published values are quoted from the papers;
+we did not re-run their code, and their training recipes and input sizes differ.</p>
+<table>
+  <tr><th>Model</th><th>Start</th><th class="n">CUB top-1</th></tr>
+  <tr><td>ResNet-50, tuned (Brigato et al. 2021; balanced accuracy)</td><td>random</td><td class="n">71.4%</td></tr>
+  <tr><td>ResNet-50 (Barz &amp; Denzler 2020)</td><td>random</td><td class="n">51.9%</td></tr>
+  <tr><td><b>Ours: GoogLeNet</b></td><td>random</td><td class="n"><b>59.5%</b></td></tr>
+  <tr><td>ResNet-50 (as reported in the TransFG and PIM tables)</td><td>pretrained</td><td class="n">84.5–88.2%</td></tr>
+  <tr><td><b>Ours: Swin-B</b></td><td>pretrained</td><td class="n"><b>90.9%</b></td></tr>
+  <tr><td>TransFG, ViT-B (He et al. 2022)</td><td>pretrained</td><td class="n">91.7%</td></tr>
+  <tr><td>Swin-Large (Chou et al. 2022)</td><td>pretrained</td><td class="n">91.9%</td></tr>
+  <tr><td>Swin-Large + PIM (Chou et al. 2022)</td><td>pretrained</td><td class="n">92.8%</td></tr>
+</table>
+<p>Our Swin-B is within 2 points of the best listed result with a smaller backbone, no part module and about 2 hours of
+training. Our from-scratch models are well below the best published from-scratch result, which used all 5,994 images and
+a longer, tuned schedule.</p>
+<h2>9.2 Captioning</h2>
+<p>Scores on the ×100 scale of the papers, all using CUB with the Reed et al. descriptions.</p>
+<table>
+  <tr><th>Model</th><th class="n">References</th><th class="n">BLEU-1</th><th class="n">BLEU-4</th><th class="n">ROUGE-L</th><th class="n">CIDEr(-D)</th></tr>
+  <tr><td>Hendricks et al. 2016, description baseline</td><td class="n">5</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">42.0</td></tr>
+  <tr><td>Hendricks et al. 2016, class-conditioned</td><td class="n">5</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">56.7</td></tr>
+  <tr><td>Chen et al. 2017, fine-tuned CNN-RNN</td><td class="n">not stated</td><td class="n">91.3</td><td class="n">59.0</td><td class="n">69.7</td><td class="n">61.1</td></tr>
+  <tr><td><b>Ours, Swin-B, beam 3</b></td><td class="n">10</td><td class="n">92.3</td><td class="n">68.1</td><td class="n">75.9</td><td class="n">84.9</td></tr>
+  <tr><td>Ours, scratch ResNet, beam 3</td><td class="n">10</td><td class="n">91.6</td><td class="n">66.2</td><td class="n">74.7</td><td class="n">74.6</td></tr>
+</table>
+<p><b>This is not a like-for-like comparison.</b> We score against 10 references per image and Hendricks et al. used 5;
+all these metrics rise with more references. They report CIDEr, we report CIDEr-D. That even our from-scratch baseline
+beats the published numbers shows how much of the gap comes from the evaluation setup.</p>
+<h2>9.3 Colorization</h2>
+<p>The colorization set is not a standard benchmark, so no published number applies to it. The reference point is the
+"no color" baseline and our own stage 1 model (section 7.2).</p>
+<h2>9.4 The app's captions</h2>
+<p>To check that the application reproduces the trained captioner, we scored its captions on {{cap_n}} validation
+photos: BLEU-4 {{cap_bleu4}}, ROUGE-L {{cap_rouge}}, CIDEr-D {{cap_cider}} ({{cap_distinct}} distinct sentences). This
+is in line with the recorded test scores (scores on a small sample are not exactly comparable).</p>
+</section>
+
+<!-- ============================================================ 10 -->
+<section>
+<h1>10. Final selection and the application</h1>
+<h2>10.1 Chosen model per task</h2>
+<table>
+  <tr><th>Task</th><th>Chosen</th><th>Why</th><th>Cost</th></tr>
+  <tr><td>Classification</td><td>Swin-B 384 (ImageNet-22k)</td><td>best validation and test accuracy by more than 20 points over every alternative</td><td>87 M parameters; about 0.7 s per image on a laptop CPU</td></tr>
+  <tr><td>Captioning</td><td>Swin-B features + attention LSTM, beam 3</td><td>best on every metric; reuses the classifier's encoder</td><td>decoder only 31 MB</td></tr>
+  <tr><td>Colorization</td><td>stage 2 (GAN) generator</td><td>most natural-looking colors; stage 1 has the better pixel scores</td><td>24.5 M parameters</td></tr>
+  <tr><td>From-scratch encoder</td><td>ResNet-18 style, run B</td><td>highest validation accuracy of the from-scratch models</td><td>11.3 M parameters</td></tr>
+</table>
+<p>The same run B encoder is the from-scratch baseline in captioning.</p>
+
+<h2>10.2 How the application works</h2>
+<p><code>bird_app.py</code> runs the three models on one photo:</p>
+<div class="flow">
+  <div><b>Open photo</b>any common format, rotation fixed, long side ≤ 1024</div><span>→</span>
+  <div><b>Black and white?</b>if yes, or if requested, colorize</div><span>→</span>
+  <div><b>Classify</b>Swin-B, top 5 with probabilities</div><span>→</span>
+  <div><b>Caption</b>Swin-B features → LSTM, beam 3</div><span>→</span>
+  <div><b>Show</b>both images, scores, sentence</div>
+</div>
+<p>It has a window and a command line. Each stage runs on its own: if one model file is missing, the others still work
+and the window says what failed. A warning appears when the top probability is below 30%.</p>
+<pre>python bird_app.py                                  # opens the window
+python bird_app.py photo.jpg                        # prints the results
+python bird_app.py photo.jpg --save-colorized out.png
+python bird_app.py --gui photo.jpg --force-colorize</pre>
+<p>The screenshots below are the real application, run on validation photos that were not used for training.</p>
+<figure><img src="figures/gui/00_start.png" style="max-height:75mm"><figcaption><b>Start.</b> "Open photo" chooses a file. The checkbox forces colorization of a color photo. "Save colorized image" becomes active after a colorization.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/01_painted_bunting.png"><figcaption><b>A color photo.</b> The image is used unchanged; the top five species appear as bars and the caption below. Painted Bunting at 92.1% is correct.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/02_cardinal.png"><figcaption><b>Another color photo.</b> Cardinal at 91.2% with a matching description.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/03_mallard_bw.png"><figcaption><b>A black-and-white photo</b> is detected and colorized automatically. The species is right (Mallard, 78.8%) although the head was colored red instead of green.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/04_cardinal_bw.png"><figcaption><b>Black and white again.</b> Cardinal at 82.8%.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/05_gull.png"><figcaption><b>A hard case.</b> Gulls look alike: California Gull is first but at 15.3%, so the low-confidence warning appears.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/06_flycatcher.png"><figcaption><b>A wrong answer.</b> The true species is Least Flycatcher, the classifier's weakest class; it answers Yellow-bellied Flycatcher at 25.3% and warns.</figcaption></figure>
+<figure class="shot"><img src="figures/gui/07_goldfinch_forced.png"><figcaption><b>A failure chain.</b> Colorization was forced on a color photo of an American Goldfinch. The colorizer replaced the yellow, the classifier lost its main cue (16.9%, European Goldfinch) and the caption reports "blue" wings.</figcaption></figure>
+</section>
+
+<!-- ============================================================ 11 -->
+<section>
+<h1>11. Failures and limitations</h1>
+<h2>Departures from the project requirements</h2>
+<ul>
+  <li><b>Colorization does not use the team's encoder.</b> It uses an ImageNet ResNet-34 and was trained on a general
+      photo set, not on CUB.</li>
+  <li><b>The colorization command line came after the reported run.</b> The run was made in a notebook; the code was
+      then moved to <code>src/colorization/</code> (<code>python -m src.cli train | evaluate | predict --task
+      colorization</code>). Predict and evaluate were checked; the moved training loop has not been run yet.
+      GoogLeNet and VGG training also run from notebooks.</li>
+  <li><b>Missing records:</b> test scores for the ResNet-18 runs, the ResNet grid/random results, and tracker stores for
+      some runs.</li>
+</ul>
+<h2>What did not work</h2>
+<ul>
+  <li><b>From-scratch training</b> could not get much past 60%: the models memorize about 25 images per species.</li>
+  <li><b>AlexNet</b> was both the largest and the weakest.</li>
+  <li><b>VGG</b> stopped near 69%, well short of our 85% target; only a stronger backbone at higher resolution got there.</li>
+  <li><b>GAN colorization</b> improved appearance but worsened L1, PSNR and SSIM.</li>
+  <li><b>Colorization on birds</b> often invents wrong species colors (section 7.2).</li>
+  <li><b>Colorizing before classifying lowers accuracy</b> ({{effect_colorized}}% against {{effect_gray}}% on the gray
+      photo, section 7.2). The application still colorizes first; classifying the gray photo and showing the colorized one
+      only for display would be better.</li>
+  <li><b>Captions</b> are templated, mention colors and parts but rarely what makes a species distinctive, and never name
+      the species. With beam search only 244 different sentences describe 5,794 images.</li>
+  <li><b>GoogLeNet Grad-CAM</b> maps are mostly empty.</li>
+  <li><b>Plans not carried out:</b> ResNet-50-D and the PIM module were designed but not trained.</li>
+</ul>
+<h2>Other limitations</h2>
+<ul>
+  <li>Single seed per experiment; small differences (VGG16 against VGG19, grid against random) are within noise.</li>
+  <li>The classifier only knows 200 species and will name one of them for any picture; the low-confidence warning is a
+      partial guard.</li>
+  <li>Black-and-white detection is a threshold on color spread and can be wrong for very muted color photos.</li>
+  <li>CUB itself has some labelling errors.</li>
+  <li>An earlier note recorded 13,398 training images in one notebook against 13,396 elsewhere; the cause was not checked.</li>
+</ul>
+<h2>Next steps we would take</h2>
+<ul>
+  <li>Fine-tune the colorizer on CUB and try the team's own encoder as its backbone.</li>
+  <li>Add the part-selection module to Swin-B, and label-conditioned captions.</li>
+  <li>Evaluate the remaining from-scratch checkpoints and record the ResNet tuning.</li>
+</ul>
+</section>
+
+<!-- ============================================================ 12, 13 -->
+<section>
+<h1>12. Team contributions</h1>
+<p>Compiled from the repository's commit history.</p>
+<table>
+  <tr><th>Member</th><th>Contributions</th></tr>
+  <tr><td>Bassil Adnan Al Safadi (22P0206)</td><td>grayscale and class-distribution analysis, data reorganization and removal of near-duplicate copies, AlexNet encoder and training resume, VGG encoder work, ResNet-50-D and Swin design documents, Swin-B classifier, colorization, application (<code>bird_app.py</code>)</td></tr>
+  <tr><td>Zakaria Alaa Eissa (22P0128)</td><td>project structure and configuration, dataset, transforms and split, from-scratch ResNet, training loop, tracking, metrics and evaluation, hyperparameter search, Grad-CAM, command-line interface, Kaggle runners, captioning (Task 2.2)</td></tr>
+  <tr><td>Omar Saher (22P0161)</td><td>repository owner, preprocessing and augmentation pipeline, VGG classification experiments</td></tr>
+  <tr><td>Abdelrahman Mohamed Bahig (23P0390)</td><td>GoogLeNet encoder, its tuning, training and evaluation notebook</td></tr>
+</table>
+
+<h1 style="margin-top:22px">13. References</h1>
+<ol>
+  <li>C. Wah, S. Branson, P. Welinder, P. Perona, S. Belongie. <i>The Caltech-UCSD Birds-200-2011 Dataset</i>, 2011.</li>
+  <li>S. Reed, Z. Akata, H. Lee, B. Schiele. <i>Learning Deep Representations of Fine-Grained Visual Descriptions</i>, CVPR 2016.</li>
+  <li>K. He, X. Zhang, S. Ren, J. Sun. <i>Deep Residual Learning for Image Recognition</i>, CVPR 2016.</li>
+  <li>A. Krizhevsky, I. Sutskever, G. Hinton. <i>ImageNet Classification with Deep Convolutional Neural Networks</i>, NeurIPS 2012.</li>
+  <li>C. Szegedy et al. <i>Going Deeper with Convolutions</i>, CVPR 2015.</li>
+  <li>K. Simonyan, A. Zisserman. <i>Very Deep Convolutional Networks for Large-Scale Image Recognition</i>, ICLR 2015.</li>
+  <li>Z. Liu et al. <i>Swin Transformer: Hierarchical Vision Transformer using Shifted Windows</i>, ICCV 2021.</li>
+  <li>O. Ronneberger, P. Fischer, T. Brox. <i>U-Net</i>, MICCAI 2015.</li>
+  <li>P. Isola, J.-Y. Zhu, T. Zhou, A. Efros. <i>Image-to-Image Translation with Conditional Adversarial Networks</i>, CVPR 2017.</li>
+  <li>K. Xu et al. <i>Show, Attend and Tell</i>, ICML 2015.</li>
+  <li>K. Papineni et al. <i>BLEU</i>, ACL 2002. &nbsp; C.-Y. Lin. <i>ROUGE</i>, 2004. &nbsp; R. Vedantam et al. <i>CIDEr</i>, CVPR 2015.</li>
+  <li>R. Zhang et al. <i>The Unreasonable Effectiveness of Deep Features as a Perceptual Metric</i> (LPIPS), CVPR 2018.</li>
+  <li>R. Selvaraju et al. <i>Grad-CAM</i>, ICCV 2017.</li>
+  <li>L. Hendricks et al. <i>Generating Visual Explanations</i>, ECCV 2016.</li>
+  <li>T.-H. Chen et al. <i>Show, Adapt and Tell</i>, ICCV 2017.</li>
+  <li>J. He et al. <i>TransFG: A Transformer Architecture for Fine-Grained Recognition</i>, AAAI 2022.</li>
+  <li>P.-Y. Chou et al. <i>A Novel Plug-in Module for Fine-Grained Visual Classification</i>, 2022.</li>
+  <li>L. Brigato et al. <i>Image Classification with Small Datasets: Overview and Benchmark</i>, 2021/2022.</li>
+  <li>B. Barz, J. Denzler. <i>Deep Learning on Small Datasets without Pre-Training using Cosine Loss</i>, WACV 2020.</li>
+</ol>
+</section>
+
+</body>
+</html>

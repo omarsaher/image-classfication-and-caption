@@ -1,0 +1,212 @@
+[
+ {
+  "photo": "photo_1.jpg",
+  "black_and_white": false,
+  "colorized": false,
+  "top": [
+   [
+    "Painted Bunting",
+    0.9207529425621033
+   ],
+   [
+    "Indigo Bunting",
+    0.0015830278862267733
+   ],
+   [
+    "Ruby throated Hummingbird",
+    0.0009516245918348432
+   ],
+   [
+    "Lazuli Bunting",
+    0.0009420140995644033
+   ],
+   [
+    "Red legged Kittiwake",
+    0.0008437325595878065
+   ]
+  ],
+  "caption": "This bird has wings that are green and has a red belly and blue head.",
+  "warning": "",
+  "errors": []
+ },
+ {
+  "photo": "photo_2.jpg",
+  "black_and_white": false,
+  "colorized": false,
+  "top": [
+   [
+    "Cardinal",
+    0.9115532636642456
+   ],
+   [
+    "Parakeet Auklet",
+    0.0013774934923276305
+   ],
+   [
+    "Summer Tanager",
+    0.0013192609185352921
+   ],
+   [
+    "Common Yellowthroat",
+    0.0012650731950998306
+   ],
+   [
+    "Harris Sparrow",
+    0.0009055926348082721
+   ]
+  ],
+  "caption": "This bird has wings that are red and has an orange bill.",
+  "warning": "",
+  "errors": []
+ },
+ {
+  "photo": "photo_3_bw.jpg",
+  "black_and_white": true,
+  "colorized": true,
+  "top": [
+   [
+    "Mallard",
+    0.7875248193740845
+   ],
+   [
+    "Gadwall",
+    0.0088210329413414
+   ],
+   [
+    "Glaucous winged Gull",
+    0.004053689073771238
+   ],
+   [
+    "White breasted Kingfisher",
+    0.003993141930550337
+   ],
+   [
+    "Tree Sparrow",
+    0.002813047729432583
+   ]
+  ],
+  "caption": "This bird has wings that are brown and has a green head.",
+  "warning": "",
+  "errors": []
+ },
+ {
+  "photo": "photo_4_bw.jpg",
+  "black_and_white": true,
+  "colorized": true,
+  "top": [
+   [
+    "Cardinal",
+    0.8278259038925171
+   ],
+   [
+    "Painted Bunting",
+    0.005270526744425297
+   ],
+   [
+    "Summer Tanager",
+    0.004655497148633003
+   ],
+   [
+    "Evening Grosbeak",
+    0.003889364656060934
+   ],
+   [
+    "European Goldfinch",
+    0.0030587685760110617
+   ]
+  ],
+  "caption": "This bird is red with black and has a very short beak.",
+  "warning": "",
+  "errors": []
+ },
+ {
+  "photo": "photo_5.jpg",
+  "black_and_white": false,
+  "colorized": false,
+  "top": [
+   [
+    "California Gull",
+    0.1532118171453476
+   ],
+   [
+    "Herring Gull",
+    0.08782777190208435
+   ],
+   [
+    "Slaty backed Gull",
+    0.07441966235637665
+   ],
+   [
+    "Glaucous winged Gull",
+    0.03306697681546211
+   ],
+   [
+    "Western Gull",
+    0.027147822082042694
+   ]
+  ],
+  "caption": "This bird has a white belly and breast with a gray wing and long hooked bill.",
+  "warning": "Low confidence (15.3%): this may not be one of the 200 species the model knows, so treat these guesses with care.",
+  "errors": []
+ },
+ {
+  "photo": "photo_6.jpg",
+  "black_and_white": false,
+  "colorized": false,
+  "top": [
+   [
+    "Yellow bellied Flycatcher",
+    0.25259315967559814
+   ],
+   [
+    "Tennessee Warbler",
+    0.0573636032640934
+   ],
+   [
+    "Olive sided Flycatcher",
+    0.026984231546521187
+   ],
+   [
+    "Vesper Sparrow",
+    0.017726309597492218
+   ],
+   [
+    "Acadian Flycatcher",
+    0.01210120040923357
+   ]
+  ],
+  "caption": "This bird has wings that are black and has a yellow belly.",
+  "warning": "Low confidence (25.3%): this may not be one of the 200 species the model knows, so treat these guesses with care.",
+  "errors": []
+ },
+ {
+  "photo": "photo_7.jpg",
+  "black_and_white": false,
+  "colorized": true,
+  "top": [
+   [
+    "European Goldfinch",
+    0.16924479603767395
+   ],
+   [
+    "Blue Jay",
+    0.1542048454284668
+   ],
+   [
+    "American Goldfinch",
+    0.06613423675298691
+   ],
+   [
+    "Bohemian Waxwing",
+    0.056644391268491745
+   ],
+   [
+    "Red bellied Woodpecker",
+    0.014826673083007336
+   ]
+  ],
+  "caption": "This bird has wings that are blue and has a white belly.",
+  "warning": "Low confidence (16.9%): this may not be one of the 200 species the model knows, so treat these guesses with care. Colorized photos are also harder to classify than real color ones.",
+  "errors": []
+ }
+]
